@@ -9,10 +9,10 @@ the API. CI runs five jobs on every PR, and `main` only accepts PRs that pass th
 ## Time
 | Step | Hours |
 |---|---|
-| Spec and plan review | [you] |
-| Backend and CI review | [you] |
-| Frontend review | [you] |
-| Total | [you] |
+| Spec and plan review | 1 |
+| Backend and CI review | 2 |
+| Frontend review | 2 |
+| Total | 5 |
 
 ## Size
 50 files changed. About 470 lines are hand-written code, tests, config and
@@ -25,7 +25,9 @@ scripts. Most of the rest is lock files and generated code.
   shadcn/ui included now. SQLModel waits for slice 1.
 - **Build:** tests were written first and shown failing, then the code.
 - **Verify:** 4 pytest, 3 Vitest and 1 Playwright test. Also checked from a fresh clone.
-- **Review:** [you: what you read, what you questioned, what was hard to follow]
+- **Review:** read about AI SDLC process and ways to use it; was hard to follow:
+  - CI and github actions
+  - frontend files and their purpose; frontend tech stack and how is it used
 
 ## Problems found before merge
 | Problem | Cause | Response |
@@ -41,10 +43,10 @@ None known as of 2026-12-25.
 ## Lessons
 1. A red CI job is not proof until the cause of the failure is checked.
 2. Editing the plan file directly worked well for giving decisions.
-3. [you]
+3. First steps on AI SDLC; still requiring deeper understanding on what's going on behind the curtains
 
 ## Change for the next slice
-- [you: for example, state exact page text in the spec]
+- no tips for the moment
 
 ## Open items
 - npm audit: 6 issues in the client generator, a development-only tool.
