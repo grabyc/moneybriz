@@ -12,9 +12,9 @@ Accounts, database tables, styling beyond the default.
 - The frontend calls the API through the generated client.
 
 ## Acceptance checks
-- [ ] AC1: One documented command starts the app.
-- [ ] AC2: The page shows text returned by the API.
-- [ ] AC3: CI runs ruff, pytest, Vitest, the frontend build, one Playwright test and a secret scan on every pull request.
-- [ ] AC4: A failing test blocks the merge.
-- [ ] AC5: CI fails if the generated client is out of date.
-- [ ] AC6: The Commands section of CLAUDE.md is filled in.
+- [x] AC1: One documented command starts the app.
+- [x] AC2: The page shows text returned by the API.
+- [x] AC3: CI runs ruff, pytest, Vitest, the frontend build, one Playwright test and a secret scan on every pull request.
+- [x] AC4: A failing test blocks the merge.
+- [x] AC5: CI fails if the generated client is out of date.
+- [x] AC6: The Commands section of CLAUDE.md is filled in.

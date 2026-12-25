@@ -5,6 +5,7 @@ data/
 
 # Node modules and build output
 node_modules/
+frontend/test-results/
 dist/
 
 # Byte-compiled / optimized / DLL files
@@ -24,6 +25,7 @@ downloads/
 eggs/
 .eggs/
 lib/
+!frontend/src/lib/
 lib64/
 parts/
 sdist/
