@@ -21,11 +21,21 @@ If a spec is unclear, contradictory or missing a case, stop and ask. Don't guess
 - All validation and money calculations live in the backend. The frontend displays results and sends amounts as the text the user typed.
 - The frontend calls the API only through the client generated from the OpenAPI schema. Never edit generated code by hand.
 - FastAPI serves the built frontend, so the household runs one app at one local address.
-- The owner is learning TypeScript and React. Prefer simple function components, and explain every pattern and component requirement is removed from this guide.
+- The owner is learning TypeScript and React. Prefer simple function components, and explain every pattern and component until this line is removed from this guide.
 - No login, cloud or multi-user code. The online version is a future release with its own spec.
 
 ## Commands
-<!-- Fill in once the slice 0 plan is approved: install, run, test, lint, generate client -->
+Run from the repo root, with Node from `.nvmrc` (`nvm use`) and uv installed.
+
+- Run the app: `./start.sh`, then open http://127.0.0.1:8000. It also installs and builds what it needs.
+- Install for development: `(cd backend && uv sync --locked)` and `(cd frontend && npm ci && npx playwright install chromium)`
+- Backend tests: `(cd backend && uv run pytest)`
+- Frontend tests: `(cd frontend && npm test)`
+- End-to-end test: `(cd frontend && npm run e2e)`. It starts the app itself, so stop any running copy first.
+- Lint: `(cd backend && uv run ruff check && uv run ruff format --check)`
+- Type check and build: `(cd frontend && npm run build)`
+- Generate client, after any API change: `scripts/generate-client.sh`
+- Check the committed client is up to date: `scripts/check-client.sh`
 
 ## Domain rules
 - Money is stored as integer cents. Never use float for money.
