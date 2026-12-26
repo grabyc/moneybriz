@@ -1,13 +1,13 @@
 # Guide: how the CI and the frontend work
 
 For someone who knows programming basics but is new to GitHub Actions, React and TypeScript.
-It describes the repo as it was at the end of slice 0. Open each file next to this guide as you read.
+It describes the repo as it was at the end of slice 1. Open each file next to this guide as you read.
 
 **Contents**
 1. [The whole picture](#1-the-whole-picture)
 2. [What the frontend tools do](#2-what-the-frontend-tools-do)
 3. [What each frontend file is for](#3-what-each-frontend-file-is-for)
-4. [Reading App.tsx](#4-reading-apptsx)
+4. [Reading the page's code](#4-reading-the-pages-code)
 5. [How CI works](#5-how-ci-works)
 6. [When a job turns red](#6-when-a-job-turns-red)
 7. [Try it yourself](#7-try-it-yourself)
@@ -24,8 +24,10 @@ It describes the repo as it was at the end of slice 0. Open each file next to th
 **When you open the page:**
 1. The browser asks for `/`. FastAPI sends `index.html` from `dist/`.
 2. The page loads its JavaScript, and React draws `Loading…`.
-3. The page asks for `/api/message`. FastAPI answers `{"text": "MoneyBriz API is running"}`.
-4. React replaces `Loading…` with that text.
+3. The page asks for `/api/accounts`. FastAPI reads the data file and answers with the accounts, already sorted and formatted.
+4. React replaces `Loading…` with the list.
+
+**When you save an account:** the page sends what you typed. FastAPI checks it, then either saves it or answers with one message per wrong field.
 
 Node is only needed to build and test. Once built, the app is Python plus files the browser reads.
 
@@ -48,9 +50,11 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 **Files you will read and change often**
 | File | Purpose |
 |---|---|
-| `src/App.tsx` | The page |
-| `src/App.test.tsx` | Tests for the page |
-| `e2e/message.spec.ts` | Test for the whole app |
+| `src/App.tsx` | The page: loads the accounts and opens the form |
+| `src/AccountList.tsx` | The list, with one table per currency |
+| `src/AccountForm.tsx` | The form in the dialog |
+| `src/App.test.tsx` | Tests for the page, the list and the form |
+| `e2e/accounts.spec.ts` | Test for the whole app |
 
 **Files you will rarely touch**
 | File | Purpose |
@@ -58,7 +62,7 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 | `index.html` | The nearly empty page that React fills |
 | `src/main.tsx` | Puts `App` into `index.html` |
 | `src/index.css` | Loads Tailwind and defines the theme colours |
-| `src/components/ui/card.tsx` | The Card component. Added by shadcn/ui, but yours to edit |
+| `src/components/ui/` | Card, Button, Dialog, Input and Label. Added by shadcn/ui, but yours to edit |
 | `src/lib/utils.ts` | A small helper that shadcn/ui components can use |
 
 **Settings**
@@ -67,7 +71,7 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 | `package.json` | The packages, and the scripts behind `npm test` and `npm run build` |
 | `tsconfig.json` | TypeScript rules. `"strict": true` turns on the stricter checks |
 | `vite.config.ts` | Build and Vitest settings. Defines `@` as a short name for `src/` |
-| `playwright.config.ts` | Tells Playwright to start the app with `../start.sh` |
+| `playwright.config.ts` | Tells Playwright to start the app with `../start.sh` and a temporary data folder |
 | `openapi-ts.config.ts` | Where the client generator reads and writes |
 | `components.json` | Where shadcn/ui puts new components |
 
@@ -81,14 +85,18 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 
 `.ts` is a TypeScript file. `.tsx` is a TypeScript file that also contains JSX.
 
-## 4. Reading App.tsx
+## 4. Reading the page's code
+
+Read the three files in this order. The excerpts are shortened with `…`.
+
+### App.tsx: the page
 
 **Imports**
 ```tsx
 import { useEffect, useState } from 'react'
-import { getMessage } from '@/client'
+import { listAccounts, type AccountView } from '@/client'
 ```
-Similar to Python's `from react import useEffect, useState`. `getMessage` is the generated function that calls the API.
+Similar to Python's `from … import …`. `listAccounts` is a generated function that calls the API. `AccountView` is a **type**: it describes what an account looks like, and disappears when the page is built.
 
 **The component**
 ```tsx
@@ -98,33 +106,87 @@ A component is a function that returns what to show. `export default` lets other
 
 **State**
 ```tsx
-const [text, setText] = useState('Loading…')
-const [failed, setFailed] = useState(false)
+const [accounts, setAccounts] = useState<AccountView[] | null>(null)
 ```
-State is what the component remembers. `text` is the current value, and `setText` changes it. Calling `setText` makes React run the function again and update the page. An ordinary variable would not do that.
+- State is what the component remembers. `accounts` is the current value, and `setAccounts` changes it. Changing it makes React run the function again and update the page.
+- `<AccountView[] | null>` says which values are allowed: a list of accounts, or `null`. Here `null` means "not loaded yet", which is different from an empty list.
 
-**Effect**
+**Loading data**
 ```tsx
+async function load() {
+  const { data } = await listAccounts()
+  setFailed(!data)
+  if (data) setAccounts(data)
+}
+
 useEffect(() => {
-  getMessage({ throwOnError: true })
-    .then((response) => setText(response.data.text))
-    .catch(() => setFailed(true))
+  load()
 }, [])
 ```
-- `useEffect` runs code after the page is drawn.
-- `() => …` is a short way to write a function, like Python's `lambda`.
-- The API takes time to answer. `.then` says what to do when it does, and `.catch` what to do if it fails.
-- `[]` means "run this once". Without it, the code would run after every redraw.
+- `async` and `await` work as in Python: wait for the answer without freezing the page.
+- `const { data } = …` takes one part out of the result. It is empty when the call failed.
+- `useEffect` runs code after the page is drawn. `[]` means "only once".
 
-**What it shows**
+**Showing one thing or another**
 ```tsx
-{failed ? <p role="alert">Could not reach the MoneyBriz API.</p> : <p>{text}</p>}
+{accounts?.length === 0 && <p>No accounts yet. Add your first one to start.</p>}
 ```
-- This is **JSX**: it looks like HTML inside TypeScript. Curly braces hold code.
-- `failed ? A : B` means "A if failed, otherwise B".
-- JSX uses `className` where HTML uses `class`.
+- This is **JSX**: HTML-like syntax inside TypeScript. Curly braces hold code.
+- `condition && <p>…</p>` shows the paragraph only when the condition is true.
+- `accounts?.length` is safe when `accounts` is `null`: it gives "nothing" instead of an error.
 
-**The order of events:** draw `Loading…` → call the API → `setText` → draw again with the text.
+### AccountList.tsx: splitting the page into parts
+
+**Props**
+```tsx
+export default function AccountList({ accounts }: { accounts: AccountView[] }) {
+```
+Props are a component's inputs. `App` passes them like HTML attributes: `<AccountList accounts={accounts} />`.
+
+**Drawing a list**
+```tsx
+{own.map((account) => (
+  <AccountRow key={account.id} account={account} />
+))}
+```
+`map` makes one row per account, like a Python list comprehension. `key` tells React which row is which when the list changes.
+
+**Hidden text**
+```tsx
+<span className="sr-only">{account.balance_meaning}</span>
+```
+Not visible, but screen readers announce it: "80.000,00 owed".
+
+### AccountForm.tsx: sending what the user typed
+
+**A component that reports back**
+```tsx
+export default function AccountForm({ onSaved }: { onSaved: () => void }) {
+```
+A prop can be a function. The form calls `onSaved()`, and `App` decides what happens: close the dialog and reload. The type `() => void` means "takes nothing, returns nothing".
+
+**Reading the form**
+```tsx
+event.preventDefault() // Stop the browser from reloading the page.
+const typed = new FormData(event.currentTarget)
+```
+The browser already remembers what was typed, so React does not need to. `FormData` collects it when you save. This is also why the input stays after an error.
+
+**A ref**
+```tsx
+const form = useRef<HTMLFormElement>(null)
+```
+A ref points to a real element on the page. Here it is used to move to the first wrong field.
+
+**An effect that depends on something**
+```tsx
+useEffect(() => {
+  …
+}, [errors])
+```
+`[errors]` means "run again each time `errors` changes".
+
+**Notice what is missing:** the form has no rules about amounts, dates or nicknames. It only shows the messages the backend sends.
 
 ## 5. How CI works
 
@@ -190,25 +252,24 @@ backend:
 
 About 10 minutes, and nothing is pushed. Start with a clean state: `git status` must show no changes in `backend/` or `frontend/`, because the undo command discards them. Stop the app if it is running.
 
-### Exercise 1: change the text
-In `backend/src/moneybriz/app.py`, change `MoneyBriz API is running` to `MoneyBriz API is awake`. Guess which tests fail, then run the backend, frontend and end-to-end tests.
+### Exercise 1: change how amounts look
+In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and change `.replace(",", ".")` to `.replace(",", " ")`, so amounts show a space instead of a dot. Guess which tests fail, then run the backend, frontend and end-to-end tests.
 
 <details>
 <summary>Result</summary>
 
 | Check | Result | Why |
 |---|---|---|
-| pytest | 2 fail | They expect the exact text |
-| Vitest | Passes | It uses a fake API with its own text |
-| Playwright | Fails | It expects the exact text from the real API |
-| Client | Still up to date | The text changed, but the API's shape did not |
+| pytest | 9 fail | They expect the exact format |
+| Vitest | Passes | It uses a fake API with its own amounts |
+| Playwright | Fails | It gets `80 000,00` from the real API |
 
 </details>
 
 Undo: `git restore backend frontend`
 
 ### Exercise 2: rename a field
-In the same file, change `text: str` to `message: str`, and `Message(text=` to `Message(message=`. Then run:
+In `backend/src/moneybriz/app.py`, change `is_debt: bool` to `in_debt: bool`, and `is_debt=is_debt(` to `in_debt=is_debt(`. Then run:
 ```sh
 scripts/generate-client.sh
 (cd frontend && npm run build)
@@ -218,11 +279,11 @@ scripts/generate-client.sh
 <details>
 <summary>Result</summary>
 
-The build stops with:
+The build stops. The first error is:
 ```
-src/App.tsx(13,49): error TS2339: Property 'text' does not exist on type 'Message'.
+src/AccountList.tsx(54,25): error TS2551: Property 'is_debt' does not exist on type 'AccountView'. Did you mean 'in_debt'?
 ```
-TypeScript found the exact line that would have broken, without opening the page. This is why the client is generated.
+TypeScript found the exact line that would have shown debt in black, without opening the page. This is why the client is generated.
 
 Vitest **still passes**, because its fake API returns the old field. A passing test with a fake does not prove that the real parts fit together. The build and Playwright cover that.
 
@@ -262,6 +323,7 @@ Mark anything you cannot explain and ask. Useful questions for an AI agent:
 | **Mock** | A stand-in for a real part, used in tests |
 | **OpenAPI schema** | A description of an API that programs can read |
 | **Props** | The inputs of a component |
+| **Ref** | A pointer to a real element on the page |
 | **State** | Values a component remembers. Changing one redraws it |
 
 **Official documentation:** [React](https://react.dev/learn) · [TypeScript](https://www.typescriptlang.org/docs/) · [Tailwind](https://tailwindcss.com/docs) · [GitHub Actions](https://docs.github.com/en/actions)
