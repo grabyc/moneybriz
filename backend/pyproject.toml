@@ -5,6 +5,7 @@ description = "Local app for household spending and balances per currency"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.4",
+    "pydantic>=2.14.4",
     "sqlmodel>=0.0.53",
     "uvicorn>=0.58.0",
 ]
