@@ -1,18 +1,81 @@
+from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+from moneybriz.accounts import (
+    AccountType,
+    Currency,
+    InvalidAccount,
+    balance_meaning,
+    is_debt,
+    read_account,
+    sort_key,
+)
+from moneybriz.money import format_amount
+from moneybriz.storage import Account, AccountStore
 
 
 class Message(BaseModel):
     text: str
 
 
-def create_app(dist_dir: Path | None = None) -> FastAPI:
+class AccountForm(BaseModel):
+    """What the user typed, unchecked. An empty text means the field was left blank."""
+
+    nickname: str = ""
+    type: str = ""
+    currency: str = ""
+    opening_balance: str = ""
+    opening_date: str = ""
+
+
+class AccountErrors(BaseModel):
+    """One message per wrong field."""
+
+    errors: dict[str, str]
+
+
+class AccountView(BaseModel):
+    """An account, ready to display."""
+
+    id: int
+    nickname: str
+    type: AccountType
+    currency: Currency
+    opening_balance: str
+    is_debt: bool
+    balance_meaning: str
+    opening_date: str
+
+
+def view(account: Account) -> AccountView:
+    cents = account.opening_balance_cents
+    return AccountView(
+        id=account.id,
+        nickname=account.nickname,
+        type=account.type,
+        currency=account.currency,
+        opening_balance=format_amount(cents),
+        is_debt=is_debt(account.type, cents),
+        balance_meaning=balance_meaning(account.type, cents),
+        opening_date=account.opening_date.strftime("%d/%m/%Y"),
+    )
+
+
+def create_app(
+    dist_dir: Path | None = None,
+    db_path: Path | None = None,
+    today: Callable[[], date] = date.today,
+) -> FastAPI:
     """Build the app. With dist_dir, it also serves the built frontend."""
     app = FastAPI(title="MoneyBriz")
+    store = AccountStore(db_path)
 
     # Refuse other host names, so a malicious web page can't reach the app through the browser.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -21,6 +84,25 @@ def create_app(dist_dir: Path | None = None) -> FastAPI:
     @app.get("/api/message", operation_id="getMessage")
     def get_message() -> Message:
         return Message(text="MoneyBriz API is running")
+
+    @app.get("/api/accounts", operation_id="listAccounts")
+    def list_accounts() -> list[AccountView]:
+        accounts = sorted(store.all(), key=lambda a: (a.currency, sort_key(a.nickname)))
+        return [view(account) for account in accounts]
+
+    @app.post(
+        "/api/accounts",
+        operation_id="createAccount",
+        status_code=201,
+        response_model=AccountView,
+        responses={400: {"model": AccountErrors}},
+    )
+    def create_account(form: AccountForm):
+        try:
+            new = read_account(form.model_dump(), today(), store.used_nicknames())
+            return view(store.add(new))
+        except InvalidAccount as invalid:
+            return JSONResponse({"errors": invalid.errors}, status_code=400)
 
     # Mounted last: "/" matches every path, so API routes must come first.
     if dist_dir is not None:

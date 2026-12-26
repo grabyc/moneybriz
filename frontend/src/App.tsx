@@ -1,29 +1,64 @@
 import { useEffect, useState } from 'react'
-import { getMessage } from '@/client'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import AccountForm from './AccountForm'
+import AccountList from './AccountList'
+import { listAccounts, type AccountView } from '@/client'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 
 export default function App() {
-  // State: values React remembers. Changing one redraws the component.
-  const [text, setText] = useState('Loading…')
+  // null means "not loaded yet", which is different from an empty list.
+  const [accounts, setAccounts] = useState<AccountView[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
 
-  // Effect: runs after the page is drawn. The empty list means "only once".
+  async function load() {
+    const { data } = await listAccounts()
+    setFailed(!data)
+    if (data) setAccounts(data)
+  }
+
   useEffect(() => {
-    getMessage({ throwOnError: true })
-      .then((response) => setText(response.data.text))
-      .catch(() => setFailed(true))
+    load()
   }, [])
 
+  function accountSaved() {
+    setFormOpen(false)
+    load()
+  }
+
   return (
-    <main className="mx-auto max-w-md p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>MoneyBriz</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {failed ? <p role="alert">Could not reach the MoneyBriz API.</p> : <p>{text}</p>}
-        </CardContent>
-      </Card>
+    <main className="mx-auto grid max-w-3xl grid-cols-1 gap-6 p-6">
+      <header className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">MoneyBriz</h1>
+        <Dialog open={formOpen} onOpenChange={setFormOpen}>
+          <DialogTrigger asChild>
+            <Button>Add account</Button>
+          </DialogTrigger>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Add account</DialogTitle>
+              <DialogDescription>A savings account or credit card, in one currency.</DialogDescription>
+            </DialogHeader>
+            <AccountForm onSaved={accountSaved} />
+          </DialogContent>
+        </Dialog>
+      </header>
+
+      {failed && (
+        <p role="alert">
+          Could not load the accounts. Check that MoneyBriz is running, then reload the page.
+        </p>
+      )}
+      {!failed && accounts === null && <p>Loading…</p>}
+      {accounts?.length === 0 && <p>No accounts yet. Add your first one to start.</p>}
+      {accounts && accounts.length > 0 && <AccountList accounts={accounts} />}
     </main>
   )
 }

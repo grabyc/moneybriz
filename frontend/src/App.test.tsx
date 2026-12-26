@@ -1,34 +1,204 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
-import { getMessage } from '@/client'
+import { createAccount, listAccounts, type AccountView } from '@/client'
 
 // Replace the generated client with a stand-in, so these tests need no server.
-vi.mock('@/client', () => ({ getMessage: vi.fn() }))
+vi.mock('@/client', () => ({ createAccount: vi.fn(), listAccounts: vi.fn() }))
 
+const bank: AccountView = {
+  id: 1,
+  nickname: 'Main bank',
+  type: 'savings',
+  currency: 'ARS',
+  opening_balance: '150.000,50',
+  is_debt: false,
+  balance_meaning: 'available',
+  opening_date: '01/12/2026',
+}
+const visa: AccountView = {
+  ...bank,
+  id: 2,
+  nickname: 'Visa USD',
+  type: 'credit_card',
+  currency: 'USD',
+  opening_balance: '80,00',
+  is_debt: true,
+  balance_meaning: 'owed',
+}
+
+function listReturns(...accounts: AccountView[]) {
+  vi.mocked(listAccounts).mockResolvedValue({ data: accounts } as never)
+}
+
+function savingFailsWith(error: object) {
+  vi.mocked(createAccount).mockResolvedValue({ error } as never)
+}
+
+async function openForm() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Add account' }))
+  return within(await screen.findByRole('dialog'))
+}
+
+beforeEach(() => listReturns())
 afterEach(() => {
   cleanup()
   vi.resetAllMocks()
 })
 
-function apiReturns(text: string) {
-  vi.mocked(getMessage).mockResolvedValue({ data: { text } } as never)
-}
-
-test('shows the text returned by the API', async () => {
-  apiReturns('any text the API sends')
-  render(<App />)
-  expect(await screen.findByText('any text the API sends')).toBeTruthy()
-})
-
 test('shows a loading message until the API answers', () => {
-  vi.mocked(getMessage).mockReturnValue(new Promise(() => {}) as never)
+  vi.mocked(listAccounts).mockReturnValue(new Promise(() => {}) as never)
   render(<App />)
   expect(screen.getByText('Loading…')).toBeTruthy()
 })
 
-test('shows an error when the API call fails', async () => {
-  vi.mocked(getMessage).mockRejectedValue(new Error('offline'))
+test('shows an error when the accounts cannot be loaded', async () => {
+  vi.mocked(listAccounts).mockResolvedValue({ error: new Error('offline') } as never)
   render(<App />)
-  expect((await screen.findByRole('alert')).textContent).toBe('Could not reach the MoneyBriz API.')
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Could not load the accounts. Check that MoneyBriz is running, then reload the page.',
+  )
+})
+
+test('invites to create the first account when there are none', async () => {
+  render(<App />)
+  expect(await screen.findByText('No accounts yet. Add your first one to start.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Add account' })).toBeTruthy()
+  expect(screen.queryByRole('table')).toBeNull()
+})
+
+test('groups the accounts under a heading per currency', async () => {
+  listReturns(bank, visa)
+  render(<App />)
+
+  const ars = within(await screen.findByRole('region', { name: 'ARS' }))
+  const usd = within(screen.getByRole('region', { name: 'USD' }))
+  for (const text of ['Main bank', 'Savings', '150.000,50', '01/12/2026']) {
+    expect(ars.getByText(text)).toBeTruthy()
+  }
+  expect(ars.queryByText('Visa USD')).toBeNull()
+  expect(usd.getByText('Credit card')).toBeTruthy()
+})
+
+test('leaves out a currency without accounts', async () => {
+  listReturns(bank)
+  render(<App />)
+  await screen.findByRole('region', { name: 'ARS' })
+  expect(screen.queryByRole('region', { name: 'USD' })).toBeNull()
+})
+
+test('shows debt in red and announces the meaning to screen readers only', async () => {
+  listReturns(bank, visa)
+  render(<App />)
+
+  const debt = (await screen.findByText('80,00')).closest('td')!
+  const available = screen.getByText('150.000,50').closest('td')!
+  expect(debt.className).toContain('text-red-700')
+  expect(available.className).not.toContain('text-red-700')
+  expect(within(debt).getByText('owed').className).toBe('sr-only')
+  expect(within(available).getByText('available').className).toBe('sr-only')
+})
+
+test('starts the form with today and nothing preselected', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 5, 23, 30) })
+  render(<App />)
+  const form = await openForm()
+
+  expect((form.getByLabelText('Opening date') as HTMLInputElement).value).toBe('2026-12-05')
+  for (const radio of form.getAllByRole('radio')) {
+    expect((radio as HTMLInputElement).checked).toBe(false)
+  }
+  expect(form.getByText('The balance at the end of this day.')).toBeTruthy()
+  vi.useRealTimers()
+})
+
+test('changes the balance help with the account type', async () => {
+  render(<App />)
+  const form = await openForm()
+  expect(form.getByText(/Example: 150\.000,50/)).toBeTruthy()
+
+  fireEvent.click(form.getByLabelText('Savings'))
+  expect(form.getByText(/Money in the account\. Start with - if it is overdrawn\./)).toBeTruthy()
+
+  fireEvent.click(form.getByLabelText('Credit card'))
+  expect(
+    form.getByText(
+      /Amount you owe, without installments still to come\. Start with - if the bank owes you\./,
+    ),
+  ).toBeTruthy()
+  expect(form.getByText(/Example: 150\.000,50/)).toBeTruthy()
+})
+
+test('sends exactly what the user typed, then closes and shows the new account', async () => {
+  vi.mocked(createAccount).mockResolvedValue({ data: bank } as never)
+  render(<App />)
+  const form = await openForm()
+
+  fireEvent.change(form.getByLabelText('Nickname'), { target: { value: ' Main bank ' } })
+  fireEvent.click(form.getByLabelText('Savings'))
+  fireEvent.click(form.getByLabelText('ARS'))
+  fireEvent.change(form.getByLabelText('Opening balance'), { target: { value: '150.000,50' } })
+  fireEvent.change(form.getByLabelText('Opening date'), { target: { value: '2026-12-01' } })
+  listReturns(bank)
+  fireEvent.click(form.getByRole('button', { name: 'Save account' }))
+
+  expect(await screen.findByText('Main bank')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(createAccount).toHaveBeenCalledWith({
+    body: {
+      nickname: ' Main bank ',
+      type: 'savings',
+      currency: 'ARS',
+      opening_balance: '150.000,50',
+      opening_date: '2026-12-01',
+    },
+  })
+})
+
+test('shows every error next to its field, keeps the input and focuses the first one', async () => {
+  savingFailsWith({
+    errors: { opening_balance: 'Bad balance.', currency: 'Bad currency.', type: 'Bad type.' },
+  })
+  render(<App />)
+  const form = await openForm()
+  const nickname = form.getByLabelText('Nickname') as HTMLInputElement
+  const balance = form.getByLabelText('Opening balance') as HTMLInputElement
+  fireEvent.change(nickname, { target: { value: 'Main bank' } })
+  fireEvent.change(balance, { target: { value: 'abc' } })
+  fireEvent.click(form.getByRole('button', { name: 'Save account' }))
+
+  const message = await form.findByText('Bad balance.')
+  expect(balance.getAttribute('aria-invalid')).toBe('true')
+  expect(balance.getAttribute('aria-describedby')).toContain(message.id)
+  expect(within(form.getByRole('group', { name: 'Type' })).getByText('Bad type.')).toBeTruthy()
+  expect(within(form.getByRole('group', { name: 'Currency' })).getByText('Bad currency.')).toBeTruthy()
+  expect([nickname.value, balance.value]).toEqual(['Main bank', 'abc'])
+  // Type comes before currency and balance on the screen.
+  await waitFor(() => expect(document.activeElement).toBe(form.getByLabelText('Savings')))
+})
+
+test('keeps the form open with the input when the app cannot be reached', async () => {
+  savingFailsWith(new TypeError('Failed to fetch'))
+  render(<App />)
+  const form = await openForm()
+  const nickname = form.getByLabelText('Nickname') as HTMLInputElement
+  fireEvent.change(nickname, { target: { value: 'Main bank' } })
+  fireEvent.click(form.getByRole('button', { name: 'Save account' }))
+
+  expect((await form.findByRole('alert')).textContent).toBe(
+    'Could not save the account. Check that MoneyBriz is running, then try again.',
+  )
+  expect(nickname.value).toBe('Main bank')
+  expect((form.getByRole('button', { name: 'Save account' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('cannot be submitted twice while saving', async () => {
+  vi.mocked(createAccount).mockReturnValue(new Promise(() => {}) as never)
+  render(<App />)
+  const form = await openForm()
+  const save = form.getByRole('button', { name: 'Save account' })
+  fireEvent.click(save)
+  fireEvent.click(await form.findByRole('button', { name: 'Saving…' }))
+
+  expect(createAccount).toHaveBeenCalledTimes(1)
 })

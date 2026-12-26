@@ -5,6 +5,102 @@ export type ClientOptions = {
 };
 
 /**
+ * AccountErrors
+ *
+ * One message per wrong field.
+ */
+export type AccountErrors = {
+    /**
+     * Errors
+     */
+    errors: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * AccountForm
+ *
+ * What the user typed, unchecked. An empty text means the field was left blank.
+ */
+export type AccountForm = {
+    /**
+     * Nickname
+     */
+    nickname?: string;
+    /**
+     * Type
+     */
+    type?: string;
+    /**
+     * Currency
+     */
+    currency?: string;
+    /**
+     * Opening Balance
+     */
+    opening_balance?: string;
+    /**
+     * Opening Date
+     */
+    opening_date?: string;
+};
+
+/**
+ * AccountType
+ */
+export type AccountType = 'savings' | 'credit_card';
+
+/**
+ * AccountView
+ *
+ * An account, ready to display.
+ */
+export type AccountView = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Nickname
+     */
+    nickname: string;
+    type: AccountType;
+    currency: Currency;
+    /**
+     * Opening Balance
+     */
+    opening_balance: string;
+    /**
+     * Is Debt
+     */
+    is_debt: boolean;
+    /**
+     * Balance Meaning
+     */
+    balance_meaning: string;
+    /**
+     * Opening Date
+     */
+    opening_date: string;
+};
+
+/**
+ * Currency
+ */
+export type Currency = 'ARS' | 'USD';
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * Message
  */
 export type Message = {
@@ -12,6 +108,34 @@ export type Message = {
      * Text
      */
     text: string;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
 };
 
 export type GetMessageData = {
@@ -29,3 +153,50 @@ export type GetMessageResponses = {
 };
 
 export type GetMessageResponse = GetMessageResponses[keyof GetMessageResponses];
+
+export type ListAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/accounts';
+};
+
+export type ListAccountsResponses = {
+    /**
+     * Response Listaccounts
+     *
+     * Successful Response
+     */
+    200: Array<AccountView>;
+};
+
+export type ListAccountsResponse = ListAccountsResponses[keyof ListAccountsResponses];
+
+export type CreateAccountData = {
+    body: AccountForm;
+    path?: never;
+    query?: never;
+    url: '/api/accounts';
+};
+
+export type CreateAccountErrors = {
+    /**
+     * Bad Request
+     */
+    400: AccountErrors;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateAccountError = CreateAccountErrors[keyof CreateAccountErrors];
+
+export type CreateAccountResponses = {
+    /**
+     * Successful Response
+     */
+    201: AccountView;
+};
+
+export type CreateAccountResponse = CreateAccountResponses[keyof CreateAccountResponses];

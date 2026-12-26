@@ -1,6 +1,6 @@
 # Spec 001: Create and list accounts
 
-**Status:** Draft v2, owner decisions applied | **Date:** 2026-12-22
+**Status:** v3, approved | **Date:** 2026-12-26
 **Brief:** `product-brief-moneybriz.md`, slice 1
 
 ## Goal
@@ -19,9 +19,9 @@ A household member can create a savings or credit card account with its opening 
 |---|---|
 | Nickname | Required. 1 to 40 characters after trimming spaces. Fewer than 8 digits in total, so account and card numbers can't be stored by accident |
 | Type | Required. Savings or Credit card |
-| Currency | Required. ARS or USD |
-| Opening balance | Required. Zero and negative allowed. At most 2 decimals |
-| Opening date | Required. Today or earlier. Defaults to today |
+| Currency | Required. ARS or USD. Nothing is preselected |
+| Opening balance | Required. Zero and negative allowed. At most 2 decimals, and at most `999.999.999.999,99` either way |
+| Opening date | Required. Today or earlier, by the date on the household computer. Defaults to today |
 
 **What the balance means**
 
@@ -30,17 +30,43 @@ A household member can create a savings or credit card account with its opening 
 | Savings | Money available | Overdraft |
 | Credit card | Money **owed** | Credit in the holder's favor |
 
-The list must label a credit card balance as "owed", so debt is never read as savings.
+**How the list shows it:** by colour, with no minus sign and no visible label. Red means owed or overdrawn. Black means available, in the holder's favor, or zero. Text that only screen readers announce says the same in words.
 
-**Unique account:** the nickname alone, ignoring upper/lower case and outer spaces. Two accounts can't share a nickname, even with a different currency or type.
+| Type | Stored cents | Shown | Colour | Announced |
+|---|---|---|---|---|
+| Savings | 15000050 | `150.000,50` | Black | available |
+| Savings | -50025 | `500,25` | Red | overdrawn |
+| Credit card | 8000000 | `80.000,00` | Red | owed |
+| Credit card | -500000 | `5.000,00` | Black | in your favor |
+| Either | 0 | `0,00` | Black | (nothing) |
 
-**Amount format:** comma or dot as the decimal separator. Thousands separators are rejected, because `1.234` could mean two different amounts.
+**Which moment it describes:** the end of the opening date, like the closing balance on a bank statement. Later slices count movements from the next day on.
+
+**Unique account:** the nickname alone, ignoring upper/lower case and outer spaces. Two accounts can't share a nickname, even with a different currency or type. Accented capitals count as the same letter (`ÑANDÚ` and `ñandú`), but a missing accent makes a different nickname (`Café` and `Cafe`).
+
+**Amount format when typing:** comma for decimals, dot for thousands. A dot never means decimals, so every amount has one meaning.
+- Thousands dots are optional, but if used, they must separate every group of three digits.
+- A minus sign in front makes the amount negative.
+- A whole part that starts with 0 can't have thousands dots: `0.500` is rejected, because it looks like half a unit and would otherwise be saved as 500.
+- Outer spaces are ignored. Currency signs, `+`, inner spaces and incomplete amounts such as `,50` or `5,` are rejected.
+
+**Display format:** amounts as `150.000,50` and dates as `01/12/2026`. Screens are in English.
+
+## Screens
+- **List:** the main page. Accounts are grouped under a heading per currency, ARS first. A currency with no accounts has no heading.
+- **Form:** opens in a dialog from an "Add account" button. Field order: nickname, type, currency, opening balance, opening date.
+- **Help under the balance field** always shows an example (`150.000,50`) and changes with the type:
+  - Savings: "Money in the account. Start with - if it is overdrawn."
+  - Credit card: "Amount you owe, without installments still to come. Start with - if the bank owes you."
+- **Help under the date field:** "The balance at the end of this day."
+- **After saving:** the dialog closes and the new account appears in the list.
+- **Keyboard:** everything works without a mouse, and Esc closes the dialog.
 
 ## Constraints
 - FastAPI backend and React frontend, running locally. The app only accepts connections from the same computer.
 - The backend validates every field and returns all errors together. The frontend shows them next to each field and has no validation rules of its own.
 - Money is stored as whole cents (integer), never floating point.
-- Data is kept in a local file excluded from git.
+- Data is kept in a local file excluded from git. Automated tests never use that file.
 - Tests and samples use synthetic data only.
 
 ## Examples
@@ -51,30 +77,38 @@ Today is 2026-12-22. Each example starts with no accounts unless it says otherwi
 | 1 | Main bank | Savings | ARS | `150000,50` | 2026-12-01 | Created; stored as 15000050 cents |
 | 2 | Main bank | Savings | USD | `200` | 2026-12-01 | After example 1, rejected: nickname already used |
 | 3 | Main bank USD | Savings | USD | `200` | 2026-12-01 | After example 1, created; stored as 20000 cents |
-| 4 | Overdraft | Savings | ARS | `-500.25` | 2026-12-22 | Created; stored as -50025 cents |
-| 5 | Visa ARS | Credit card | ARS | `80000` | 2026-12-22 | Created; stored as 8000000 cents; listed as owed |
+| 4 | Overdraft | Savings | ARS | `-500,25` | 2026-12-22 | Created; stored as -50025 cents |
+| 5 | Visa ARS | Credit card | ARS | `80000` | 2026-12-22 | Created; stored as 8000000 cents; listed in red |
 | 6 | ` main BANK ` | Credit card | ARS | `0` | 2026-12-22 | After example 1, rejected: nickname already used |
-| 7 | Reserve | Savings | ARS | `1.234` | 2026-12-22 | Rejected: use at most 2 decimals and no thousands separator |
+| 7 | Reserve | Savings | ARS | `1.23` | 2026-12-22 | Rejected: a dot separates thousands, a comma separates decimals |
 | 8 | 1234-5678 | Savings | ARS | `0` | 2026-12-22 | Rejected: use a nickname, not an account number |
 | 9 | Reserve | Savings | EUR | `0` | 2026-12-22 | Rejected: currency must be ARS or USD |
 | 10 | Reserve | Savings | ARS | `0` | 2026-12-23 | Rejected: date can't be in the future |
+| 11 | Reserve | Savings | ARS | `150.000,50` | 2026-12-22 | Created; stored as 15000050 cents |
+| 12 | Reserve | Savings | ARS | `1.234` | 2026-12-22 | Created; stored as 123400 cents |
+| 13 | Reserve | Savings | ARS | `-500.25` | 2026-12-22 | Rejected: a dot separates thousands, a comma separates decimals |
+| 14 | Reserve | Savings | ARS | `10,505` | 2026-12-22 | Rejected: use at most 2 decimals |
+| 15 | Reserve | Savings | ARS | `1.000.000.000.000` | 2026-12-22 | Rejected: amount is too large |
+| 16 | Visa USD | Credit card | USD | `-5.000` | 2026-12-22 | Created; stored as -500000 cents; listed in black |
 
 ## Edge cases
 - Nickname with only spaces: rejected as empty.
-- Missing type: rejected; no type is preselected.
+- Amount `0.500`: rejected with the same message as example 7.
+- Missing type or currency: rejected; neither is preselected.
 - Accents and `ñ` are kept as typed.
-- Several invalid fields: show every error at once and keep what the user typed.
+- Several invalid fields: show every error at once, keep what the user typed, and move to the first wrong field.
 - Submitting the same form twice: creates one account only.
 - No accounts yet: show a short message and a way to create the first one.
+- The app can't be reached while loading the list or saving: show a message. When saving, keep the dialog open with what the user typed.
 
 ## Acceptance checks
-- [ ] AC1: All 10 examples pass as automated tests.
-- [ ] AC2: Every edge case has an automated test.
-- [ ] AC3: The list shows nickname, type, currency, opening balance and date, sorted by currency and then nickname. Credit card balances are labelled "owed".
-- [ ] AC4: Accounts are still there after restarting the app.
-- [ ] AC5: A rejected account leaves the stored data unchanged.
-- [ ] AC6: The app can't be reached from another device on the network.
-- [ ] AC7: The data file is excluded from git.
+- [x] AC1: All 16 examples pass as automated tests.
+- [x] AC2: Every edge case has an automated test.
+- [x] AC3: The list shows nickname, type, currency, opening balance and date, under a heading per currency and sorted by nickname, ignoring upper/lower case and accents. Colours and announced text follow the table in "What the balance means".
+- [x] AC4: Accounts are still there after restarting the app.
+- [x] AC5: A rejected account leaves the stored data unchanged.
+- [x] AC6: The app can't be reached from another device on the network.
+- [x] AC7: The data file is excluded from git, and automated tests use a temporary file instead.
 
 ## Owner decisions (2026-12-22)
 
@@ -84,3 +118,18 @@ Today is 2026-12-22. Each example starts with no accounts unless it says otherwi
 | D2 | Are negative opening balances allowed? | Yes |
 | D3 | Can accounts be edited or deleted in this slice? | No. Add editing before real use |
 | D4 | Do credit cards count as accounts? | Yes. Purchases increase the balance; the monthly payment is a transfer from a savings account |
+
+## Owner decisions (2026-12-26)
+
+| # | Question | Decision |
+|---|---|---|
+| D5 | Which language and number style? | English screens, with `150.000,50` and `01/12/2026` |
+| D6 | What if an opening balance is entered wrong? | D3 stays: editing comes in its own spec, before real use |
+| D7 | Where does the form appear? | In a dialog over the list |
+| D8 | How is debt shown? | By colour only: red for owed, black for in favor. Screen readers also get it in words |
+| D9 | Which amounts can be typed? | Accounting format: dot for thousands, comma for decimals |
+| D10 | How many accounts are expected? | 6 to 12, so the list is grouped by currency |
+| D11 | When are the safety gaps fixed? | Before this slice, in spec 000a |
+| D12 | Does a card's opening balance include installments still to come? | No. The help text says so |
+| D13 | Is the opening balance from the start or the end of the day? | The end. Movements count from the next day |
+| D14 | How is the opening date entered? | With the browser's own date picker. It chooses the order of day and month from the computer's settings, so it can differ from the list. Accepted trade-off |

@@ -1,0 +1,126 @@
+"""Account rules. No web or database code here, so they can be tested and reused alone."""
+
+import unicodedata
+from collections.abc import Set
+from dataclasses import dataclass
+from datetime import date, datetime
+from enum import StrEnum
+
+from moneybriz.money import parse_amount
+
+NICKNAME_TAKEN = "This nickname is already used."
+
+
+class AccountType(StrEnum):
+    savings = "savings"
+    credit_card = "credit_card"
+
+
+class Currency(StrEnum):
+    ARS = "ARS"
+    USD = "USD"
+
+
+@dataclass(frozen=True)
+class NewAccount:
+    nickname: str
+    type: AccountType
+    currency: Currency
+    opening_balance_cents: int
+    opening_date: date
+
+
+class InvalidAccount(Exception):
+    """Holds one message per wrong field."""
+
+    def __init__(self, errors: dict[str, str]):
+        super().__init__(errors)
+        self.errors = errors
+
+
+def nickname_key(nickname: str) -> str:
+    """Two nicknames with the same key count as the same. Accents matter, capitals don't."""
+    return unicodedata.normalize("NFC", nickname.strip().casefold())
+
+
+def sort_key(nickname: str) -> str:
+    """Order names as people expect: Álamo before banco. Neither capitals nor accents matter."""
+    letters = unicodedata.normalize("NFD", nickname.casefold())
+    return "".join(letter for letter in letters if not unicodedata.combining(letter))
+
+
+def is_debt(type: str, cents: int) -> bool:
+    """A card balance is money owed, so its sign means the opposite of a savings balance."""
+    return cents > 0 if type == AccountType.credit_card else cents < 0
+
+
+def balance_meaning(type: str, cents: int) -> str:
+    """The words screen readers announce. Zero needs none."""
+    if cents == 0:
+        return ""
+    if type == AccountType.credit_card:
+        return "owed" if is_debt(type, cents) else "in your favor"
+    return "overdrawn" if is_debt(type, cents) else "available"
+
+
+def _read_nickname(text: str, used_nicknames: Set[str]) -> str:
+    nickname = text.strip()
+    if not nickname:
+        raise ValueError("Enter a nickname.")
+    if len(nickname) > 40:
+        raise ValueError("Use at most 40 characters.")
+    if sum(character.isdigit() for character in nickname) >= 8:
+        raise ValueError("Use a nickname, not an account or card number.")
+    if nickname_key(nickname) in used_nicknames:
+        raise ValueError(NICKNAME_TAKEN)
+    return nickname
+
+
+def _read_type(text: str) -> AccountType:
+    if text not in list(AccountType):
+        raise ValueError("Choose Savings or Credit card.")
+    return AccountType(text)
+
+
+def _read_currency(text: str) -> Currency:
+    if text not in list(Currency):
+        raise ValueError("Choose ARS or USD.")
+    return Currency(text)
+
+
+def _read_balance(text: str) -> int:
+    if not text.strip():
+        raise ValueError("Enter the opening balance.")
+    return parse_amount(text)
+
+
+def _read_date(text: str, today: date) -> date:
+    try:
+        day = datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError("Enter a date.") from None
+    if day > today:
+        raise ValueError("The date can't be in the future.")
+    return day
+
+
+def read_account(form: dict[str, str], today: date, used_nicknames: Set[str]) -> NewAccount:
+    """Check every field and return the account, or raise InvalidAccount with all the errors."""
+    readers = {
+        "nickname": lambda text: _read_nickname(text, used_nicknames),
+        "type": _read_type,
+        "currency": _read_currency,
+        "opening_balance": _read_balance,
+        "opening_date": lambda text: _read_date(text, today),
+    }
+    values, errors = {}, {}
+    for field, read in readers.items():
+        try:
+            values[field] = read(form[field])
+        except ValueError as error:
+            errors[field] = str(error)
+    if errors:
+        raise InvalidAccount(errors)
+
+    values["opening_balance_cents"] = values.pop("opening_balance")
+    return NewAccount(**values)
