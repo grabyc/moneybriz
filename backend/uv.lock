@@ -141,6 +141,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "pydantic" },
     { name = "sqlmodel" },
     { name = "uvicorn" },
 ]
@@ -155,6 +156,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.168.4" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "sqlmodel", specifier = ">=0.0.53" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
