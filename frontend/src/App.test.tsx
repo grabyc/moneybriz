@@ -43,6 +43,7 @@ async function openForm() {
 beforeEach(() => listReturns())
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.resetAllMocks()
 })
 
@@ -104,13 +105,45 @@ test('starts the form with today and nothing preselected', async () => {
   render(<App />)
   const form = await openForm()
 
-  expect((form.getByLabelText('Opening date') as HTMLInputElement).value).toBe('2026-12-05')
+  expect((form.getByLabelText('Opening date') as HTMLInputElement).value).toBe('05/12/2026')
   for (const radio of form.getAllByRole('radio')) {
     expect((radio as HTMLInputElement).checked).toBe(false)
   }
   expect(form.getByText('The balance at the end of this day.')).toBeTruthy()
-  vi.useRealTimers()
 })
+
+test('opens the calendar on the typed date and fills in the day that is picked', async () => {
+  render(<App />)
+  const form = await openForm()
+  const date = form.getByLabelText('Opening date') as HTMLInputElement
+  fireEvent.change(date, { target: { value: '5/11/2026' } })
+  fireEvent.click(form.getByRole('button', { name: 'Open calendar' }))
+
+  const calendar = within(await screen.findByRole('dialog', { name: 'Calendar' }))
+  expect(calendar.getByRole('grid', { name: 'November 2026' })).toBeTruthy()
+  expect(calendar.getByRole('button', { name: /November 5th, 2026, selected/ })).toBeTruthy()
+  // The first column is Sunday: 1 November 2026 was one.
+  expect(calendar.getAllByRole('gridcell')[0].textContent).toBe('1')
+
+  fireEvent.click(calendar.getByRole('button', { name: /November 4th, 2026/ }))
+  expect(date.value).toBe('04/11/2026')
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Calendar' })).toBeNull())
+})
+
+test.each(['', 'abc', '30/02/2026', '12/28/2026', '28/12/26'])(
+  'opens the calendar on today when the date is "%s"',
+  async (typed) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 5) })
+    render(<App />)
+    const form = await openForm()
+    fireEvent.change(form.getByLabelText('Opening date'), { target: { value: typed } })
+    fireEvent.click(form.getByRole('button', { name: 'Open calendar' }))
+
+    const calendar = within(await screen.findByRole('dialog', { name: 'Calendar' }))
+    expect(calendar.getByRole('grid', { name: 'December 2026' })).toBeTruthy()
+    expect(calendar.queryByRole('button', { name: /selected/ })).toBeNull()
+  },
+)
 
 test('changes the balance help with the account type', async () => {
   render(<App />)
@@ -138,7 +171,7 @@ test('sends exactly what the user typed, then closes and shows the new account',
   fireEvent.click(form.getByLabelText('Savings'))
   fireEvent.click(form.getByLabelText('ARS'))
   fireEvent.change(form.getByLabelText('Opening balance'), { target: { value: '150.000,50' } })
-  fireEvent.change(form.getByLabelText('Opening date'), { target: { value: '2026-12-01' } })
+  fireEvent.change(form.getByLabelText('Opening date'), { target: { value: '01/12/2026' } })
   listReturns(bank)
   fireEvent.click(form.getByRole('button', { name: 'Save account' }))
 
@@ -150,7 +183,7 @@ test('sends exactly what the user typed, then closes and shows the new account',
       type: 'savings',
       currency: 'ARS',
       opening_balance: '150.000,50',
-      opening_date: '2026-12-01',
+      opening_date: '01/12/2026',
     },
   })
 })

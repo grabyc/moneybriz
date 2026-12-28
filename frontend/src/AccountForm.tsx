@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import DateField from './DateField'
 import { createAccount } from '@/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,14 +12,6 @@ const BALANCE_HELP: Record<string, string> = {
   savings: 'Money in the account. Start with - if it is overdrawn.',
   credit_card:
     'Amount you owe, without installments still to come. Start with - if the bank owes you. The list shows what you owe with a minus sign.',
-}
-
-// Today on this computer, as the date field expects it: 2026-12-01.
-function today() {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
 }
 
 export default function AccountForm({ onSaved }: { onSaved: () => void }) {
@@ -110,13 +103,7 @@ export default function AccountForm({ onSaved }: { onSaved: () => void }) {
 
       <div className="grid gap-2">
         <Label htmlFor="opening_date">Opening date</Label>
-        <Input
-          id="opening_date"
-          name="opening_date"
-          type="date"
-          defaultValue={today()}
-          {...describe('opening_date')}
-        />
+        <DateField id="opening_date" name="opening_date" {...describe('opening_date')} />
         <p id="opening_date-help" className="text-sm text-muted-foreground">
           The balance at the end of this day.
         </p>

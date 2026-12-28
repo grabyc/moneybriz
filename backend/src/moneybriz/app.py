@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from moneybriz.accounts import (
+    DATE_FORMAT,
     AccountType,
     Currency,
     InvalidAccount,
@@ -64,7 +65,7 @@ def view(account: Account) -> AccountView:
         opening_balance=display_balance(account.type, cents),
         is_debt=is_debt(account.type, cents),
         balance_meaning=balance_meaning(account.type, cents),
-        opening_date=account.opening_date.strftime("%d/%m/%Y"),
+        opening_date=account.opening_date.strftime(DATE_FORMAT),
     )
 
 

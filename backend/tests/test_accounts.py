@@ -1,7 +1,7 @@
 """Spec 001: every example, and the edge cases the backend decides."""
 
 import subprocess
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -12,6 +12,7 @@ from moneybriz.storage import AccountStore
 
 TODAY = date(2026, 12, 22)
 REPO = Path(__file__).parents[2]
+ENTER_A_DATE = "Enter a date such as 28/12/2026."
 TAKEN = "This nickname is already used."
 DOTS_AND_COMMAS = "Use a dot for thousands and a comma for decimals, such as 150.000,50."
 
@@ -30,7 +31,7 @@ class App:
             "type": type,
             "currency": currency,
             "opening_balance": balance,
-            "opening_date": day or "2026-12-22",
+            "opening_date": day or "22/12/2026",
         }
         return self.client.post("/api/accounts", json=form)
 
@@ -57,17 +58,19 @@ def errors(response) -> dict:
 @pytest.mark.parametrize(
     ("nickname", "type", "currency", "balance", "day", "cents"),
     [
-        pytest.param("Main bank", "savings", "ARS", "150000,50", "2026-12-01", 15000050, id="1"),
-        pytest.param("Overdraft", "savings", "ARS", "-500,25", "2026-12-22", -50025, id="4"),
-        pytest.param("Visa ARS", "credit_card", "ARS", "80000", "2026-12-22", 8000000, id="5"),
-        pytest.param("Reserve", "savings", "ARS", "150.000,50", "2026-12-22", 15000050, id="11"),
-        pytest.param("Reserve", "savings", "ARS", "1.234", "2026-12-22", 123400, id="12"),
-        pytest.param("Visa USD", "credit_card", "USD", "-5.000", "2026-12-22", -500000, id="16"),
+        pytest.param("Main bank", "savings", "ARS", "150000,50", "01/12/2026", 15000050, id="1"),
+        pytest.param("Overdraft", "savings", "ARS", "-500,25", "22/12/2026", -50025, id="4"),
+        pytest.param("Visa ARS", "credit_card", "ARS", "80000", "22/12/2026", 8000000, id="5"),
+        pytest.param("Reserve", "savings", "ARS", "150.000,50", "22/12/2026", 15000050, id="11"),
+        pytest.param("Reserve", "savings", "ARS", "1.234", "22/12/2026", 123400, id="12"),
+        pytest.param("Visa USD", "credit_card", "USD", "-5.000", "22/12/2026", -500000, id="16"),
     ],
 )
 def test_examples_created(app: App, nickname, type, currency, balance, day, cents):
     assert app.create(nickname, type, currency, balance, day).status_code == 201
-    assert app.stored() == [(nickname, type, currency, cents, date.fromisoformat(day))]
+    assert app.stored() == [
+        (nickname, type, currency, cents, datetime.strptime(day, "%d/%m/%Y").date())
+    ]
 
 
 @pytest.mark.parametrize(
@@ -81,7 +84,7 @@ def test_examples_created(app: App, nickname, type, currency, balance, day, cent
         ),
         pytest.param({"currency": "EUR"}, {"currency": "Choose ARS or USD."}, id="9"),
         pytest.param(
-            {"day": "2026-12-23"}, {"opening_date": "The date can't be in the future."}, id="10"
+            {"day": "23/12/2026"}, {"opening_date": "The date can't be in the future."}, id="10"
         ),
         pytest.param({"balance": "-500.25"}, {"opening_balance": DOTS_AND_COMMAS}, id="13"),
         pytest.param(
@@ -100,14 +103,14 @@ def test_examples_rejected(app: App, change: dict, expected: dict):
 
 
 def test_examples_2_3_and_6_nickname_is_unique(app: App):
-    app.create("Main bank", "savings", "ARS", "150000,50", "2026-12-01")
+    app.create("Main bank", "savings", "ARS", "150000,50", "01/12/2026")
     before = app.stored()
 
     assert errors(app.create("Main bank", "savings", "USD", "200")) == {"nickname": TAKEN}
     assert errors(app.create(" main BANK ", "credit_card")) == {"nickname": TAKEN}
     assert app.stored() == before
 
-    assert app.create("Main bank USD", "savings", "USD", "200", "2026-12-01").status_code == 201
+    assert app.create("Main bank USD", "savings", "USD", "200", "01/12/2026").status_code == 201
     assert app.stored()[-1][3] == 20000
 
 
@@ -144,7 +147,7 @@ def test_all_errors_are_returned_together(app: App):
         "type": "Choose Savings or Credit card.",
         "currency": "Choose ARS or USD.",
         "opening_balance": "Enter the opening balance.",
-        "opening_date": "Enter a date.",
+        "opening_date": ENTER_A_DATE,
     }
 
 
@@ -153,9 +156,17 @@ def test_a_used_nickname_is_reported_with_the_other_errors(app: App):
     assert set(errors(app.create("Main bank", balance="abc"))) == {"nickname", "opening_balance"}
 
 
-@pytest.mark.parametrize("day", ["22/12/2026", "2026-02-30", "20261222"])
+@pytest.mark.parametrize(
+    "day", ["12/28/2026", "28/12/26", "2026-12-28", "30/02/2026", "22-12-2026", "today", " "]
+)
 def test_unreadable_date_is_rejected(app: App, day: str):
-    assert errors(app.create(day=day)) == {"opening_date": "Enter a date."}
+    assert errors(app.create(day=day)) == {"opening_date": ENTER_A_DATE}
+
+
+@pytest.mark.parametrize("day", ["1/12/2026", "01/12/2026", " 01/12/2026 "])
+def test_date_is_read_day_first(app: App, day: str):
+    assert app.create(day=day).status_code == 201
+    assert app.stored()[0][-1] == date(2026, 12, 1)
 
 
 def test_submitting_twice_creates_one_account(app: App):
@@ -185,7 +196,7 @@ def test_the_database_itself_refuses_a_duplicate(app: App, monkeypatch: pytest.M
     ],
 )
 def test_list_says_what_the_balance_means(app: App, type, balance, shown, is_debt, meaning):
-    app.create("Reserve", type, "ARS", balance, "2026-12-01")
+    app.create("Reserve", type, "ARS", balance, "01/12/2026")
 
     [account] = app.listed()
     account.pop("id")
