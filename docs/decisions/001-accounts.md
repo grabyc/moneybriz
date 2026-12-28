@@ -3,7 +3,7 @@
 **Specs:** `specs/000a-local-safety.md`, `specs/001-accounts.md` | **Log:** `docs/log/001-accounts.md` | **Written:** 2026-12-26
 
 Same format as `docs/decisions/000-setup.md`, which explains the fields. The spec's own
-decision table (D1 to D14) records what was decided. This file adds the reasons and
+decision table (D1 to D16) records what was decided. This file adds the reasons and
 alternatives for the ones worth reusing.
 
 ## Summary
@@ -12,7 +12,7 @@ alternatives for the ones worth reusing.
 | [F4](#f4) | Interview the owner before planning | Owner | High |
 | [F5](#f5) | The opening balance is from the end of the day | Owner | High |
 | [F6](#f6) | One number format for typing and showing | Owner | High |
-| [D4](#d4) | Debt is shown by colour, with hidden words | Owner | Medium |
+| [D4](#d4) | Debt is shown with a minus sign and in red | Owner | Medium |
 | [D5](#d5) | Help text changes with the account type | Claude | Medium |
 | [D6](#d6) | Nothing is preselected | Claude | Medium |
 | [D7](#d7) | Use the browser's date picker | Owner | Medium |
@@ -50,12 +50,12 @@ alternatives for the ones worth reusing.
 ## Design and UX/UI decisions
 
 ### D4
-**Debt is shown by colour, with hidden words**
-- **What:** red means owed or overdrawn. Screen readers also announce the meaning.
-- **Why:** the owner wanted the look of accounting tools.
-- **Alternatives:** visible words; a minus sign; parentheses.
-- **Trade-off:** colour-blind readers and black-and-white prints lose the distinction.
-- **AI SDLC importance: Medium.** The agent explained the drawback once, the owner decided, and the agent followed the decision.
+**Debt is shown with a minus sign and in red** (changed 2026-12-28)
+- **What:** card debt and overdrawn savings show a minus sign and are red. Screen readers also announce the meaning.
+- **Why:** the first version used only colour, for the look of accounting tools. The owner changed it so that black-and-white prints stay clear.
+- **Alternatives:** colour only (the first version); visible words; parentheses.
+- **Trade-off:** a card debt is typed as `80.000` and shown as `-80.000,00`. Asking for the minus in the form would match, but forgetting it would record a debt as money in favor.
+- **AI SDLC importance: Medium.** The agent explained the drawback once and followed the owner's decision. Using the result changed that decision, and one function and its tests were enough to change it.
 
 ### D5
 **Help text changes with the account type**
@@ -90,7 +90,7 @@ alternatives for the ones worth reusing.
 
 ### A7
 **The backend sends amounts ready to display**
-- **What:** the API returns `80.000,00` and whether it is debt. The page never sees cents.
+- **What:** the API returns `-80.000,00` and whether it is debt. The page never sees cents.
 - **Why:** the sign rule exists once, in tested Python.
 - **Alternatives:** send cents and format in the browser.
 - **AI SDLC importance: High.** Keeps financial meaning out of the code the owner finds hardest to review.

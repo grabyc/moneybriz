@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
 
-from moneybriz.money import parse_amount
+from moneybriz.money import format_amount, parse_amount
 
 NICKNAME_TAKEN = "This nickname is already used."
 
@@ -52,6 +52,12 @@ def sort_key(nickname: str) -> str:
 def is_debt(type: str, cents: int) -> bool:
     """A card balance is money owed, so its sign means the opposite of a savings balance."""
     return cents > 0 if type == AccountType.credit_card else cents < 0
+
+
+def display_balance(type: str, cents: int) -> str:
+    """Money owed gets a minus sign, so it is clear without colour. A card's sign is reversed."""
+    amount = format_amount(cents)
+    return f"-{amount}" if is_debt(type, cents) else amount
 
 
 def balance_meaning(type: str, cents: int) -> str:

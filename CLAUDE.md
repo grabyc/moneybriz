@@ -42,6 +42,7 @@ Run from the repo root, with Node from `.nvmrc` (`nvm use`) and uv installed.
 - Never add ARS and USD together.
 - Savings account: positive balance means money available.
 - Credit card account: positive balance means money owed. Purchases increase it; payments reduce it.
+- When displayed, money owed always has a minus sign and is red: card debt and overdrawn savings. This is display only; stored and typed amounts keep the signs above.
 - A purchase counts as spending on its purchase date. An installment purchase counts month by month, one installment at a time. Paying the card is a transfer, never spending.
 - Transfers and card payments never convert currency. Both accounts must use the same one.
 - Keep calculations separate from interface and storage code, so they can be tested alone.

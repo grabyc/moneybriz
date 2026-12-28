@@ -22,7 +22,7 @@ const visa: AccountView = {
   nickname: 'Visa USD',
   type: 'credit_card',
   currency: 'USD',
-  opening_balance: '80,00',
+  opening_balance: '-80,00',
   is_debt: true,
   balance_meaning: 'owed',
 }
@@ -87,11 +87,11 @@ test('leaves out a currency without accounts', async () => {
   expect(screen.queryByRole('region', { name: 'USD' })).toBeNull()
 })
 
-test('shows debt in red and announces the meaning to screen readers only', async () => {
+test('shows debt in red with its minus sign and announces the meaning to screen readers only', async () => {
   listReturns(bank, visa)
   render(<App />)
 
-  const debt = (await screen.findByText('80,00')).closest('td')!
+  const debt = (await screen.findByText('-80,00')).closest('td')!
   const available = screen.getByText('150.000,50').closest('td')!
   expect(debt.className).toContain('text-red-700')
   expect(available.className).not.toContain('text-red-700')
@@ -123,7 +123,7 @@ test('changes the balance help with the account type', async () => {
   fireEvent.click(form.getByLabelText('Credit card'))
   expect(
     form.getByText(
-      /Amount you owe, without installments still to come\. Start with - if the bank owes you\./,
+      /Amount you owe, without installments still to come\. Start with - if the bank owes you\. The list shows what you owe with a minus sign\./,
     ),
   ).toBeTruthy()
   expect(form.getByText(/Example: 150\.000,50/)).toBeTruthy()
