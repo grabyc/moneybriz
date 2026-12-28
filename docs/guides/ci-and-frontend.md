@@ -155,7 +155,7 @@ Props are a component's inputs. `App` passes them like HTML attributes: `<Accoun
 ```tsx
 <span className="sr-only">{account.balance_meaning}</span>
 ```
-Not visible, but screen readers announce it: "80.000,00 owed".
+Not visible, but screen readers announce it: "-80.000,00 owed".
 
 ### AccountForm.tsx: sending what the user typed
 
@@ -262,7 +262,7 @@ In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and c
 |---|---|---|
 | pytest | 9 fail | They expect the exact format |
 | Vitest | Passes | It uses a fake API with its own amounts |
-| Playwright | Fails | It gets `80 000,00` from the real API |
+| Playwright | Fails | It gets `-80 000,00` from the real API |
 
 </details>
 

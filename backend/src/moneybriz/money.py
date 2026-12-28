@@ -35,6 +35,6 @@ def parse_amount(text: str) -> int:
 
 
 def format_amount(cents: int) -> str:
-    """Show cents as 150.000,50. The sign is left out: colour and meaning replace it."""
+    """Show cents as 150.000,50. No sign: it depends on the account type."""
     whole, decimals = divmod(abs(cents), 100)
     return f"{whole:,}".replace(",", ".") + f",{decimals:02}"

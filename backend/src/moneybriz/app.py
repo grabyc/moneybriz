@@ -13,11 +13,11 @@ from moneybriz.accounts import (
     Currency,
     InvalidAccount,
     balance_meaning,
+    display_balance,
     is_debt,
     read_account,
     sort_key,
 )
-from moneybriz.money import format_amount
 from moneybriz.storage import Account, AccountStore
 
 
@@ -61,7 +61,7 @@ def view(account: Account) -> AccountView:
         nickname=account.nickname,
         type=account.type,
         currency=account.currency,
-        opening_balance=format_amount(cents),
+        opening_balance=display_balance(account.type, cents),
         is_debt=is_debt(account.type, cents),
         balance_meaning=balance_meaning(account.type, cents),
         opening_date=account.opening_date.strftime("%d/%m/%Y"),

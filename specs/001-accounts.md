@@ -1,6 +1,6 @@
 # Spec 001: Create and list accounts
 
-**Status:** v3, approved | **Date:** 2026-12-26
+**Status:** v4, approved | **Date:** 2026-12-28
 **Brief:** `product-brief-moneybriz.md`, slice 1
 
 ## Goal
@@ -30,13 +30,15 @@ A household member can create a savings or credit card account with its opening 
 | Savings | Money available | Overdraft |
 | Credit card | Money **owed** | Credit in the holder's favor |
 
-**How the list shows it:** by colour, with no minus sign and no visible label. Red means owed or overdrawn. Black means available, in the holder's favor, or zero. Text that only screen readers announce says the same in words.
+**How the list shows it:** money the holder owes has a minus sign and is red: a card balance that is owed, or an overdrawn savings account. Everything else is black with no sign: available, in the holder's favor, or zero. The sign keeps the meaning clear in black and white. There is no visible label, but text that only screen readers announce says the same in words.
+
+This is only about display. Typed and stored amounts follow the table above, so a card debt typed as `80.000` is stored as positive and shown as `-80.000,00`.
 
 | Type | Stored cents | Shown | Colour | Announced |
 |---|---|---|---|---|
 | Savings | 15000050 | `150.000,50` | Black | available |
-| Savings | -50025 | `500,25` | Red | overdrawn |
-| Credit card | 8000000 | `80.000,00` | Red | owed |
+| Savings | -50025 | `-500,25` | Red | overdrawn |
+| Credit card | 8000000 | `-80.000,00` | Red | owed |
 | Credit card | -500000 | `5.000,00` | Black | in your favor |
 | Either | 0 | `0,00` | Black | (nothing) |
 
@@ -57,7 +59,7 @@ A household member can create a savings or credit card account with its opening 
 - **Form:** opens in a dialog from an "Add account" button. Field order: nickname, type, currency, opening balance, opening date.
 - **Help under the balance field** always shows an example (`150.000,50`) and changes with the type:
   - Savings: "Money in the account. Start with - if it is overdrawn."
-  - Credit card: "Amount you owe, without installments still to come. Start with - if the bank owes you."
+  - Credit card: "Amount you owe, without installments still to come. Start with - if the bank owes you. The list shows what you owe with a minus sign."
 - **Help under the date field:** "The balance at the end of this day."
 - **After saving:** the dialog closes and the new account appears in the list.
 - **Keyboard:** everything works without a mouse, and Esc closes the dialog.
@@ -78,7 +80,7 @@ Today is 2026-12-22. Each example starts with no accounts unless it says otherwi
 | 2 | Main bank | Savings | USD | `200` | 2026-12-01 | After example 1, rejected: nickname already used |
 | 3 | Main bank USD | Savings | USD | `200` | 2026-12-01 | After example 1, created; stored as 20000 cents |
 | 4 | Overdraft | Savings | ARS | `-500,25` | 2026-12-22 | Created; stored as -50025 cents |
-| 5 | Visa ARS | Credit card | ARS | `80000` | 2026-12-22 | Created; stored as 8000000 cents; listed in red |
+| 5 | Visa ARS | Credit card | ARS | `80000` | 2026-12-22 | Created; stored as 8000000 cents; listed as `-80.000,00` in red |
 | 6 | ` main BANK ` | Credit card | ARS | `0` | 2026-12-22 | After example 1, rejected: nickname already used |
 | 7 | Reserve | Savings | ARS | `1.23` | 2026-12-22 | Rejected: a dot separates thousands, a comma separates decimals |
 | 8 | 1234-5678 | Savings | ARS | `0` | 2026-12-22 | Rejected: use a nickname, not an account number |
@@ -89,7 +91,7 @@ Today is 2026-12-22. Each example starts with no accounts unless it says otherwi
 | 13 | Reserve | Savings | ARS | `-500.25` | 2026-12-22 | Rejected: a dot separates thousands, a comma separates decimals |
 | 14 | Reserve | Savings | ARS | `10,505` | 2026-12-22 | Rejected: use at most 2 decimals |
 | 15 | Reserve | Savings | ARS | `1.000.000.000.000` | 2026-12-22 | Rejected: amount is too large |
-| 16 | Visa USD | Credit card | USD | `-5.000` | 2026-12-22 | Created; stored as -500000 cents; listed in black |
+| 16 | Visa USD | Credit card | USD | `-5.000` | 2026-12-22 | Created; stored as -500000 cents; listed as `5.000,00` in black |
 
 ## Edge cases
 - Nickname with only spaces: rejected as empty.
@@ -104,7 +106,7 @@ Today is 2026-12-22. Each example starts with no accounts unless it says otherwi
 ## Acceptance checks
 - [x] AC1: All 16 examples pass as automated tests.
 - [x] AC2: Every edge case has an automated test.
-- [x] AC3: The list shows nickname, type, currency, opening balance and date, under a heading per currency and sorted by nickname, ignoring upper/lower case and accents. Colours and announced text follow the table in "What the balance means".
+- [x] AC3: The list shows nickname, type, currency, opening balance and date, under a heading per currency and sorted by nickname, ignoring upper/lower case and accents. Signs, colours and announced text follow the table in "What the balance means".
 - [x] AC4: Accounts are still there after restarting the app.
 - [x] AC5: A rejected account leaves the stored data unchanged.
 - [x] AC6: The app can't be reached from another device on the network.
@@ -126,10 +128,17 @@ Today is 2026-12-22. Each example starts with no accounts unless it says otherwi
 | D5 | Which language and number style? | English screens, with `150.000,50` and `01/12/2026` |
 | D6 | What if an opening balance is entered wrong? | D3 stays: editing comes in its own spec, before real use |
 | D7 | Where does the form appear? | In a dialog over the list |
-| D8 | How is debt shown? | By colour only: red for owed, black for in favor. Screen readers also get it in words |
+| D8 | How is debt shown? | Replaced by D15. Was: by colour only, red for owed and black for in favor. Screen readers also get it in words |
 | D9 | Which amounts can be typed? | Accounting format: dot for thousands, comma for decimals |
 | D10 | How many accounts are expected? | 6 to 12, so the list is grouped by currency |
 | D11 | When are the safety gaps fixed? | Before this slice, in spec 000a |
 | D12 | Does a card's opening balance include installments still to come? | No. The help text says so |
 | D13 | Is the opening balance from the start or the end of the day? | The end. Movements count from the next day |
 | D14 | How is the opening date entered? | With the browser's own date picker. It chooses the order of day and month from the computer's settings, so it can differ from the list. Accepted trade-off |
+
+## Owner decisions (2026-12-28)
+
+| # | Question | Decision |
+|---|---|---|
+| D15 | How is debt shown so that black-and-white prints stay clear? | With a minus sign, and still in red. Applies to card debt and overdrawn savings |
+| D16 | Does the form change too? | No. A card debt is still typed as a positive amount, as on the statement. The help text says the list adds the sign |

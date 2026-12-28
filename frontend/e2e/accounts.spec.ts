@@ -39,7 +39,7 @@ test('creates an account with the keyboard and keeps it after a reload', async (
     nickname: 'Visa ARS',
     type: 'credit_card',
     currency: 'ARS',
-    opening_balance: '80.000,00',
+    opening_balance: '-80.000,00',
     is_debt: true,
   })
 

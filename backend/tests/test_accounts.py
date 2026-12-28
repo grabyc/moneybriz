@@ -177,8 +177,8 @@ def test_the_database_itself_refuses_a_duplicate(app: App, monkeypatch: pytest.M
     ("type", "balance", "shown", "is_debt", "meaning"),
     [
         ("savings", "150.000,50", "150.000,50", False, "available"),
-        ("savings", "-500,25", "500,25", True, "overdrawn"),
-        ("credit_card", "80.000", "80.000,00", True, "owed"),
+        ("savings", "-500,25", "-500,25", True, "overdrawn"),
+        ("credit_card", "80.000", "-80.000,00", True, "owed"),
         ("credit_card", "-5.000", "5.000,00", False, "in your favor"),
         ("savings", "0", "0,00", False, ""),
         ("credit_card", "0", "0,00", False, ""),

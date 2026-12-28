@@ -10,7 +10,7 @@ const FIELDS = ['nickname', 'type', 'currency', 'opening_balance', 'opening_date
 const BALANCE_HELP: Record<string, string> = {
   savings: 'Money in the account. Start with - if it is overdrawn.',
   credit_card:
-    'Amount you owe, without installments still to come. Start with - if the bank owes you.',
+    'Amount you owe, without installments still to come. Start with - if the bank owes you. The list shows what you owe with a minus sign.',
 }
 
 // Today on this computer, as the date field expects it: 2026-12-01.
