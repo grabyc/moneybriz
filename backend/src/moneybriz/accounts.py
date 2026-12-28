@@ -8,6 +8,9 @@ from enum import StrEnum
 
 from moneybriz.money import format_amount, parse_amount
 
+# Typed and shown the same way on every computer: 28/12/2026.
+DATE_FORMAT = "%d/%m/%Y"
+
 NICKNAME_TAKEN = "This nickname is already used."
 
 
@@ -102,9 +105,9 @@ def _read_balance(text: str) -> int:
 
 def _read_date(text: str, today: date) -> date:
     try:
-        day = datetime.strptime(text, "%Y-%m-%d").date()
+        day = datetime.strptime(text.strip(), DATE_FORMAT).date()
     except ValueError:
-        raise ValueError("Enter a date.") from None
+        raise ValueError("Enter a date such as 28/12/2026.") from None
     if day > today:
         raise ValueError("The date can't be in the future.")
     return day

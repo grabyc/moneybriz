@@ -1,6 +1,6 @@
 # Spec 001: Create and list accounts
 
-**Status:** v4, approved | **Date:** 2026-12-28
+**Status:** v5, approved | **Date:** 2026-12-28
 **Brief:** `product-brief-moneybriz.md`, slice 1
 
 ## Goal
@@ -52,6 +52,10 @@ This is only about display. Typed and stored amounts follow the table above, so 
 - A whole part that starts with 0 can't have thousands dots: `0.500` is rejected, because it looks like half a unit and would otherwise be saved as 500.
 - Outer spaces are ignored. Currency signs, `+`, inner spaces and incomplete amounts such as `,50` or `5,` are rejected.
 
+**Date format when typing:** day, month and four-digit year, such as `28/12/2026`. It is the same on every computer, whatever its settings.
+- Leading zeros are optional: `1/12/2026` is 1 December.
+- Outer spaces are ignored. Any other format is rejected.
+
 **Display format:** amounts as `150.000,50` and dates as `01/12/2026`. Screens are in English.
 
 ## Screens
@@ -60,9 +64,13 @@ This is only about display. Typed and stored amounts follow the table above, so 
 - **Help under the balance field** always shows an example (`150.000,50`) and changes with the type:
   - Savings: "Money in the account. Start with - if it is overdrawn."
   - Credit card: "Amount you owe, without installments still to come. Start with - if the bank owes you. The list shows what you owe with a minus sign."
+- **Date field:** a text field with a button that opens a calendar. Picking a day fills in the field and closes the calendar.
+  - The calendar opens on the date in the field, or on today if the field can't be read as a date.
+  - It has menus for month and year, and weeks start on Sunday.
+  - Future days can be picked, but the backend rejects them when saving, so the rule exists in one place.
 - **Help under the date field:** "The balance at the end of this day."
 - **After saving:** the dialog closes and the new account appears in the list.
-- **Keyboard:** everything works without a mouse, and Esc closes the dialog.
+- **Keyboard:** everything works without a mouse, and Esc closes the dialog. When the calendar is open, Esc closes only the calendar.
 
 ## Constraints
 - FastAPI backend and React frontend, running locally. The app only accepts connections from the same computer.
@@ -72,30 +80,31 @@ This is only about display. Typed and stored amounts follow the table above, so 
 - Tests and samples use synthetic data only.
 
 ## Examples
-Today is 2026-12-22. Each example starts with no accounts unless it says otherwise.
+Today is 22/12/2026. Balances and dates are shown as typed. Each example starts with no accounts unless it says otherwise.
 
 | # | Nickname | Type | Currency | Balance | Date | Expected result |
 |---|---|---|---|---|---|---|
-| 1 | Main bank | Savings | ARS | `150000,50` | 2026-12-01 | Created; stored as 15000050 cents |
-| 2 | Main bank | Savings | USD | `200` | 2026-12-01 | After example 1, rejected: nickname already used |
-| 3 | Main bank USD | Savings | USD | `200` | 2026-12-01 | After example 1, created; stored as 20000 cents |
-| 4 | Overdraft | Savings | ARS | `-500,25` | 2026-12-22 | Created; stored as -50025 cents |
-| 5 | Visa ARS | Credit card | ARS | `80000` | 2026-12-22 | Created; stored as 8000000 cents; listed as `-80.000,00` in red |
-| 6 | ` main BANK ` | Credit card | ARS | `0` | 2026-12-22 | After example 1, rejected: nickname already used |
-| 7 | Reserve | Savings | ARS | `1.23` | 2026-12-22 | Rejected: a dot separates thousands, a comma separates decimals |
-| 8 | 1234-5678 | Savings | ARS | `0` | 2026-12-22 | Rejected: use a nickname, not an account number |
-| 9 | Reserve | Savings | EUR | `0` | 2026-12-22 | Rejected: currency must be ARS or USD |
-| 10 | Reserve | Savings | ARS | `0` | 2026-12-23 | Rejected: date can't be in the future |
-| 11 | Reserve | Savings | ARS | `150.000,50` | 2026-12-22 | Created; stored as 15000050 cents |
-| 12 | Reserve | Savings | ARS | `1.234` | 2026-12-22 | Created; stored as 123400 cents |
-| 13 | Reserve | Savings | ARS | `-500.25` | 2026-12-22 | Rejected: a dot separates thousands, a comma separates decimals |
-| 14 | Reserve | Savings | ARS | `10,505` | 2026-12-22 | Rejected: use at most 2 decimals |
-| 15 | Reserve | Savings | ARS | `1.000.000.000.000` | 2026-12-22 | Rejected: amount is too large |
-| 16 | Visa USD | Credit card | USD | `-5.000` | 2026-12-22 | Created; stored as -500000 cents; listed as `5.000,00` in black |
+| 1 | Main bank | Savings | ARS | `150000,50` | `01/12/2026` | Created; stored as 15000050 cents |
+| 2 | Main bank | Savings | USD | `200` | `01/12/2026` | After example 1, rejected: nickname already used |
+| 3 | Main bank USD | Savings | USD | `200` | `01/12/2026` | After example 1, created; stored as 20000 cents |
+| 4 | Overdraft | Savings | ARS | `-500,25` | `22/12/2026` | Created; stored as -50025 cents |
+| 5 | Visa ARS | Credit card | ARS | `80000` | `22/12/2026` | Created; stored as 8000000 cents; listed as `-80.000,00` in red |
+| 6 | ` main BANK ` | Credit card | ARS | `0` | `22/12/2026` | After example 1, rejected: nickname already used |
+| 7 | Reserve | Savings | ARS | `1.23` | `22/12/2026` | Rejected: a dot separates thousands, a comma separates decimals |
+| 8 | 1234-5678 | Savings | ARS | `0` | `22/12/2026` | Rejected: use a nickname, not an account number |
+| 9 | Reserve | Savings | EUR | `0` | `22/12/2026` | Rejected: currency must be ARS or USD |
+| 10 | Reserve | Savings | ARS | `0` | `23/12/2026` | Rejected: date can't be in the future |
+| 11 | Reserve | Savings | ARS | `150.000,50` | `22/12/2026` | Created; stored as 15000050 cents |
+| 12 | Reserve | Savings | ARS | `1.234` | `22/12/2026` | Created; stored as 123400 cents |
+| 13 | Reserve | Savings | ARS | `-500.25` | `22/12/2026` | Rejected: a dot separates thousands, a comma separates decimals |
+| 14 | Reserve | Savings | ARS | `10,505` | `22/12/2026` | Rejected: use at most 2 decimals |
+| 15 | Reserve | Savings | ARS | `1.000.000.000.000` | `22/12/2026` | Rejected: amount is too large |
+| 16 | Visa USD | Credit card | USD | `-5.000` | `22/12/2026` | Created; stored as -500000 cents; listed as `5.000,00` in black |
 
 ## Edge cases
 - Nickname with only spaces: rejected as empty.
 - Amount `0.500`: rejected with the same message as example 7.
+- Dates `12/28/2026`, `28/12/26`, `2026-12-28` and `30/02/2026`, or no date: rejected with "Enter a date such as 28/12/2026."
 - Missing type or currency: rejected; neither is preselected.
 - Accents and `ñ` are kept as typed.
 - Several invalid fields: show every error at once, keep what the user typed, and move to the first wrong field.
@@ -134,7 +143,7 @@ Today is 2026-12-22. Each example starts with no accounts unless it says otherwi
 | D11 | When are the safety gaps fixed? | Before this slice, in spec 000a |
 | D12 | Does a card's opening balance include installments still to come? | No. The help text says so |
 | D13 | Is the opening balance from the start or the end of the day? | The end. Movements count from the next day |
-| D14 | How is the opening date entered? | With the browser's own date picker. It chooses the order of day and month from the computer's settings, so it can differ from the list. Accepted trade-off |
+| D14 | How is the opening date entered? | Replaced by D17. Was: with the browser's own date picker. It chooses the order of day and month from the computer's settings, so it can differ from the list. Accepted trade-off |
 
 ## Owner decisions (2026-12-28)
 
@@ -142,3 +151,5 @@ Today is 2026-12-22. Each example starts with no accounts unless it says otherwi
 |---|---|---|
 | D15 | How is debt shown so that black-and-white prints stay clear? | With a minus sign, and still in red. Applies to card debt and overdrawn savings |
 | D16 | Does the form change too? | No. A card debt is still typed as a positive amount, as on the statement. The help text says the list adds the sign |
+| D17 | How is the opening date entered, so that it looks the same on every computer? | Typed day first, or picked from the app's own calendar. The format is fixed in the app, with no settings screen |
+| D18 | Which day starts the week in the calendar? | Sunday |

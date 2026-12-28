@@ -62,7 +62,7 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 | `index.html` | The nearly empty page that React fills |
 | `src/main.tsx` | Puts `App` into `index.html` |
 | `src/index.css` | Loads Tailwind and defines the theme colours |
-| `src/components/ui/` | Card, Button, Dialog, Input and Label. Added by shadcn/ui, but yours to edit |
+| `src/components/ui/` | Card, Button, Dialog, Input, Label, Popover and Calendar. Added by shadcn/ui, but yours to edit |
 | `src/lib/utils.ts` | A small helper that shadcn/ui components can use |
 
 **Settings**
@@ -87,7 +87,7 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 
 ## 4. Reading the page's code
 
-Read the three files in this order. The excerpts are shortened with `…`.
+Read the four files in this order. The excerpts are shortened with `…`.
 
 ### App.tsx: the page
 
@@ -187,6 +187,38 @@ useEffect(() => {
 `[errors]` means "run again each time `errors` changes".
 
 **Notice what is missing:** the form has no rules about amounts, dates or nicknames. It only shows the messages the backend sends.
+
+### DateField.tsx: a text field with a calendar
+
+**Passing everything along**
+```tsx
+export default function DateField(props: ComponentProps<typeof Input>) {
+  …
+  <Input {...props} … />
+```
+`ComponentProps<typeof Input>` means "the same props that `Input` takes". `{...props}` passes them all on, like `**kwargs` in Python.
+
+**A controlled input**
+```tsx
+const [text, setText] = useState(() => toText(new Date()))
+…
+value={text}
+onChange={(event) => setText(event.target.value)}
+```
+- In the other fields, the browser remembers what was typed. Here React does, because two things change the text: typing, and picking a day.
+- `() => toText(new Date())` is a function, so React works out today's date only once, when the form opens.
+
+**A value worked out from state**
+```tsx
+const date = toDate(text)
+```
+This runs each time the text changes, so the calendar always matches the field. It needs no state of its own. `toDate` only tells the calendar where to open. The backend still decides if the date is valid.
+
+**A pop-up**
+```tsx
+<Popover open={open} onOpenChange={setOpen}>
+```
+`open` says if the calendar is visible. `Popover` calls `setOpen` when you click the button, click outside or press Esc. `pick` also closes it.
 
 ## 5. How CI works
 

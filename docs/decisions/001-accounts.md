@@ -3,7 +3,7 @@
 **Specs:** `specs/000a-local-safety.md`, `specs/001-accounts.md` | **Log:** `docs/log/001-accounts.md` | **Written:** 2026-12-26
 
 Same format as `docs/decisions/000-setup.md`, which explains the fields. The spec's own
-decision table (D1 to D16) records what was decided. This file adds the reasons and
+decision table (D1 to D18) records what was decided. This file adds the reasons and
 alternatives for the ones worth reusing.
 
 ## Summary
@@ -15,7 +15,7 @@ alternatives for the ones worth reusing.
 | [D4](#d4) | Debt is shown with a minus sign and in red | Owner | Medium |
 | [D5](#d5) | Help text changes with the account type | Claude | Medium |
 | [D6](#d6) | Nothing is preselected | Claude | Medium |
-| [D7](#d7) | Use the browser's date picker | Owner | Medium |
+| [D7](#d7) | Type dates day first, with the app's own calendar | Owner | Medium |
 | [A6](#a6) | Money, rules and storage are separate files | Claude | High |
 | [A7](#a7) | The backend sends amounts ready to display | Claude | High |
 | [S6](#s6) | Safety gets its own spec first | Owner | High |
@@ -72,12 +72,12 @@ alternatives for the ones worth reusing.
 - **AI SDLC importance: Medium.** Agents tend to add defaults for convenience. Ask what happens when the default is wrong.
 
 ### D7
-**Use the browser's date picker**
-- **What:** the computer's settings decide the order of day and month.
-- **Why:** the owner preferred the calendar.
-- **Alternatives:** a text field in `DD/MM/YYYY`; a calendar component.
-- **Trade-off:** the form can show `12/01/2026` while the list shows `01/12/2026`.
-- **AI SDLC importance: Medium.** Only a screenshot revealed this. Worth revisiting if a date is ever saved wrong.
+**Type dates day first, with the app's own calendar** (changed 2026-12-28)
+- **What:** a text field in `DD/MM/YYYY` plus a calendar button. The computer's settings no longer matter.
+- **Why:** the first version used the browser's date picker, which could show `12/01/2026` while the list showed `01/12/2026`.
+- **Alternatives:** the browser's picker (the first version); a calendar without typing; building a calendar.
+- **Trade-off:** one more dependency, `react-day-picker`, which also installs `date-fns` and `@date-fns/tz`.
+- **AI SDLC importance: Medium.** The tests in a simulated browser passed while keyboard users landed on the wrong button. Only the test in a real browser caught it.
 
 ## Architectural decisions
 
