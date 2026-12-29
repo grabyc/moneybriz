@@ -1,7 +1,7 @@
 # Guide: the whole picture
 
 For someone who knows basic Python but is new to web apps, React, TypeScript and GitHub Actions.
-These guides describe the repo as it was after slice 1a, when accounts could be added, edited and deleted. Open each file next to the guide as you read.
+These guides describe the repo as it was after slice 1b, when accounts could be added, edited and deleted, and the data had backups. Open each file next to the guide as you read.
 
 **Which guide to read**
 | You want to | Read |
@@ -23,7 +23,8 @@ These guides describe the repo as it was after slice 1a, when accounts could be 
 **When you run `./start.sh`:**
 1. It checks that Node and uv are available, and installs any missing packages.
 2. The **build** turns the files in `frontend/src/` into plain files in `frontend/dist/`. Browsers cannot run TypeScript or JSX directly.
-3. Python starts FastAPI at `http://127.0.0.1:8000`.
+3. Python copies the data file, if it changed since the last copy and today has none yet.
+4. Python starts FastAPI at `http://127.0.0.1:8000`.
 
 **When you open the page:**
 1. The browser asks for `/`. FastAPI sends `index.html` from `dist/`.
@@ -48,8 +49,9 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 | `specs/` | What to build. The source of truth |
 | `docs/` | These guides, the reasons behind decisions, and a log of each slice |
 | `scripts/` | Generates the client, and checks that it is up to date |
-| `data/` | The household's real data. Not in git |
+| `data/` | The household's real data and its backups. Not in git |
 | `start.sh` | Installs, builds and starts the app |
+| `restore.sh` | Goes back to a backup |
 | `CLAUDE.md` | Rules and commands for the AI agent, useful for people too |
 
 ## 3. Try it yourself
@@ -64,7 +66,7 @@ In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and c
 
 | Check | Result | Why |
 |---|---|---|
-| pytest | 18 fail | They expect the exact format |
+| pytest | 17 fail | They expect the exact format |
 | Vitest | Passes | It uses a fake API with its own amounts |
 | Playwright | Both tests fail | The first gets `-80 000,00` from the real API |
 
