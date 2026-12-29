@@ -1,7 +1,7 @@
 # Guide: the whole picture
 
 For someone who knows basic Python but is new to web apps, React, TypeScript and GitHub Actions.
-These guides describe the repo as it was after slice 1, including the minus sign and calendar changes. Open each file next to the guide as you read.
+These guides describe the repo as it was after slice 1a, when accounts could be added, edited and deleted. Open each file next to the guide as you read.
 
 **Which guide to read**
 | You want to | Read |
@@ -31,7 +31,7 @@ These guides describe the repo as it was after slice 1, including the minus sign
 3. The page asks for `/api/accounts`. FastAPI reads the data file and answers with the accounts, already sorted and formatted.
 4. React replaces `Loading…` with the list.
 
-**When you save an account:** the page sends what you typed. FastAPI checks it, then either saves it or answers with one message per wrong field.
+**When you save an account:** the page sends what you typed. FastAPI checks it, then either saves it or answers with one message per wrong field. Editing works the same way.
 
 Node is only needed to build and test. Once built, the app is Python plus files the browser reads.
 
@@ -64,9 +64,9 @@ In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and c
 
 | Check | Result | Why |
 |---|---|---|
-| pytest | 9 fail | They expect the exact format |
+| pytest | 18 fail | They expect the exact format |
 | Vitest | Passes | It uses a fake API with its own amounts |
-| Playwright | Fails | It gets `-80 000,00` from the real API |
+| Playwright | Both tests fail | The first gets `-80 000,00` from the real API |
 
 </details>
 
@@ -85,7 +85,7 @@ scripts/generate-client.sh
 
 The build stops. The first error is:
 ```
-src/AccountList.tsx(54,25): error TS2551: Property 'is_debt' does not exist on type 'AccountView'. Did you mean 'in_debt'?
+src/AccountList.tsx(67,25): error TS2551: Property 'is_debt' does not exist on type 'AccountView'. Did you mean 'in_debt'?
 ```
 TypeScript found the exact line that would have shown debt in black, without opening the page. This is why the client is generated.
 

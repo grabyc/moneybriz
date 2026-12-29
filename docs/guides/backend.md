@@ -44,6 +44,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 |---|---|
 | `test_money.py` | Reading and showing amounts |
 | `test_accounts.py` | The examples and edge cases of spec 001, through the API |
+| `test_edit_accounts.py` | The examples and edge cases of spec 001a: editing and deleting |
 | `test_app.py` | The test message, and serving the built page |
 | `test_main.py` | The app listens on this computer only |
 | `test_safety.py` | Unknown host names are refused, and the agent may not open `data/` |
@@ -107,6 +108,7 @@ return -cents if sign else cents
 
 ```python
 class Account(SQLModel, table=True):
+    …
     id: int | None = Field(default=None, primary_key=True)
     nickname: str
     …
@@ -121,9 +123,31 @@ class Account(SQLModel, table=True):
 
 ```python
 opening_balance=display_balance(account.type, cents),
+…
 is_debt=is_debt(account.type, cents),
 ```
 `view` turns the saved account into an `AccountView`, ready to display. `display_balance` and the colour both depend on `is_debt`, so the minus sign and the red can never disagree. The page receives `-80.000,00`.
+
+### Editing and deleting
+
+```python
+used = store.used_nicknames(except_id=account_id)
+new = read_account(form.model_dump(), today(), used)
+return view(store.update(account_id, new))
+```
+Editing follows the same steps with the same rules. The only difference is that an account does not clash with its own nickname.
+
+| Method and address | Action |
+|---|---|
+| `GET /api/accounts` | List the accounts |
+| `POST /api/accounts` | Create one |
+| `PUT /api/accounts/3` | Replace the details of account 3 |
+| `DELETE /api/accounts/3` | Delete account 3 |
+
+```python
+__table_args__ = {"sqlite_autoincrement": True}
+```
+This line in `storage.py` stops the database from giving a deleted account's number to a new one. Otherwise, an old browser tab could change the wrong account.
 
 ## 4. Patterns worth knowing
 
