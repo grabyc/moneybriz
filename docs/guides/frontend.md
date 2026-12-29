@@ -1,37 +1,16 @@
-# Guide: how the CI and the frontend work
+# Guide: the frontend
 
-For someone who knows programming basics but is new to GitHub Actions, React and TypeScript.
-It describes the repo as it was at the end of slice 1. Open each file next to this guide as you read.
+[← The whole picture](README.md) · [Backend](backend.md) · [CI](ci.md)
 
-**Contents**
-1. [The whole picture](#1-the-whole-picture)
-2. [What the frontend tools do](#2-what-the-frontend-tools-do)
-3. [What each frontend file is for](#3-what-each-frontend-file-is-for)
-4. [Reading the page's code](#4-reading-the-pages-code)
-5. [How CI works](#5-how-ci-works)
-6. [When a job turns red](#6-when-a-job-turns-red)
-7. [Try it yourself](#7-try-it-yourself)
-8. [How to review a frontend change](#8-how-to-review-a-frontend-change)
-9. [Glossary](#9-glossary)
+The frontend is the page you see in the browser. It lives in `frontend/`.
 
-## 1. The whole picture
+**On this page**
+1. [What the frontend tools do](#1-what-the-frontend-tools-do)
+2. [What each frontend file is for](#2-what-each-frontend-file-is-for)
+3. [Reading the page's code](#3-reading-the-pages-code)
+4. [How to review a frontend change](#4-how-to-review-a-frontend-change)
 
-**When you run `./start.sh`:**
-1. It checks that Node and uv are available, and installs any missing packages.
-2. The **build** turns the files in `frontend/src/` into plain files in `frontend/dist/`. Browsers cannot run TypeScript or JSX directly.
-3. Python starts FastAPI at `http://127.0.0.1:8000`.
-
-**When you open the page:**
-1. The browser asks for `/`. FastAPI sends `index.html` from `dist/`.
-2. The page loads its JavaScript, and React draws `Loading…`.
-3. The page asks for `/api/accounts`. FastAPI reads the data file and answers with the accounts, already sorted and formatted.
-4. React replaces `Loading…` with the list.
-
-**When you save an account:** the page sends what you typed. FastAPI checks it, then either saves it or answers with one message per wrong field.
-
-Node is only needed to build and test. Once built, the app is Python plus files the browser reads.
-
-## 2. What the frontend tools do
+## 1. What the frontend tools do
 
 | Tool | Its job | Closest thing in the backend |
 |---|---|---|
@@ -45,7 +24,7 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 | **Playwright** | Tests the running app in a real browser | None |
 | **npm** | Installs packages and runs scripts | uv |
 
-## 3. What each frontend file is for
+## 2. What each frontend file is for
 
 **Files you will read and change often**
 | File | Purpose |
@@ -53,6 +32,7 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 | `src/App.tsx` | The page: loads the accounts and opens the form |
 | `src/AccountList.tsx` | The list, with one table per currency |
 | `src/AccountForm.tsx` | The form in the dialog |
+| `src/DateField.tsx` | The date field and its calendar, used by the form |
 | `src/App.test.tsx` | Tests for the page, the list and the form |
 | `e2e/accounts.spec.ts` | Test for the whole app |
 
@@ -85,7 +65,7 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 
 `.ts` is a TypeScript file. `.tsx` is a TypeScript file that also contains JSX.
 
-## 4. Reading the page's code
+## 3. Reading the page's code
 
 Read the four files in this order. The excerpts are shortened with `…`.
 
@@ -94,6 +74,7 @@ Read the four files in this order. The excerpts are shortened with `…`.
 **Imports**
 ```tsx
 import { useEffect, useState } from 'react'
+…
 import { listAccounts, type AccountView } from '@/client'
 ```
 Similar to Python's `from … import …`. `listAccounts` is a generated function that calls the API. `AccountView` is a **type**: it describes what an account looks like, and disappears when the page is built.
@@ -220,110 +201,7 @@ This runs each time the text changes, so the calendar always matches the field. 
 ```
 `open` says if the calendar is visible. `Popover` calls `setOpen` when you click the button, click outside or press Esc. `pick` also closes it.
 
-## 5. How CI works
-
-CI (continuous integration) runs your checks on GitHub's computers, so the result does not depend on yours. GitHub's tool for this is **GitHub Actions**, and it reads `.github/workflows/ci.yml`.
-
-| Word | Meaning | In our file |
-|---|---|---|
-| **Workflow** | The whole file | `CI` |
-| **Trigger** (`on:`) | When it runs | `pull_request`: when a PR opens or gets new commits |
-| **Job** | A group of steps on its own fresh computer | `backend`, `frontend`, `client`, `e2e`, `secrets` |
-| **Step** | One command or action | `run: uv run pytest` |
-| **Action** (`uses:`) | A ready-made step someone published | `actions/checkout`, which downloads the repo |
-
-**Reading one job**
-```yaml
-backend:
-  runs-on: ubuntu-latest          # A fresh Linux computer
-  timeout-minutes: 10             # Stop if something hangs
-  defaults:
-    run:
-      working-directory: backend  # Run the commands in this folder
-  steps:
-    - uses: actions/checkout@3d3c42e… # v7.0.1    Download the repo
-    - uses: astral-sh/setup-uv@36300ba… # v10.4.2 Install uv
-    - run: uv sync --locked       # Install the exact locked packages
-    - run: uv run ruff check      # Lint
-    - run: uv run ruff format --check
-    - run: uv run pytest          # Tests
-```
-- The long code after `@` identifies one exact version of the action. It is shortened here.
-- Jobs run at the same time. Steps inside a job run in order and **stop at the first failure**.
-
-**What each job tells you**
-| Job | Question it answers |
-|---|---|
-| `backend` | Is the Python code clean, and do its tests pass? |
-| `frontend` | Do the component tests pass, and does the page build? |
-| `client` | Does the committed client match the API? |
-| `e2e` | Does the real app work from start to finish? |
-| `secrets` | Did anyone commit a key or token? |
-
-**CI reports; the rule blocks.** The workflow only marks jobs green or red. A separate GitHub setting (Settings → Rules) stops a merge into `main` until all five are green.
-
-## 6. When a job turns red
-
-1. Open the PR and click the red job. GitHub opens the step that failed.
-2. **Read which step failed.** Later steps did not run, so you know nothing about them yet.
-3. Find the first error in the log. Later errors are often consequences.
-4. Run the same command on your computer. Load Node first with `nvm use`, then use the table below from the repo root.
-5. Fix, commit and push. CI runs again by itself.
-
-| Red job | Command to run |
-|---|---|
-| `backend` | `(cd backend && uv run ruff check && uv run ruff format --check && uv run pytest)` |
-| `frontend` | `(cd frontend && npm test && npm run build)` |
-| `client` | `scripts/generate-client.sh`, then commit the changed files |
-| `e2e` | `(cd frontend && npm run e2e)` |
-| `secrets` | Do not just delete the secret: it stays in the git history. Cancel it where it was issued first |
-
-**A real example from slice 0:** to prove that a failing test blocks a merge, we opened a PR with a test containing `assert False`. The job went red, but at `ruff check`, which does not accept that style. The test never ran, so the first "proof" proved something else.
-
-## 7. Try it yourself
-
-About 10 minutes, and nothing is pushed. Start with a clean state: `git status` must show no changes in `backend/` or `frontend/`, because the undo command discards them. Stop the app if it is running.
-
-### Exercise 1: change how amounts look
-In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and change `.replace(",", ".")` to `.replace(",", " ")`, so amounts show a space instead of a dot. Guess which tests fail, then run the backend, frontend and end-to-end tests.
-
-<details>
-<summary>Result</summary>
-
-| Check | Result | Why |
-|---|---|---|
-| pytest | 9 fail | They expect the exact format |
-| Vitest | Passes | It uses a fake API with its own amounts |
-| Playwright | Fails | It gets `-80 000,00` from the real API |
-
-</details>
-
-Undo: `git restore backend frontend`
-
-### Exercise 2: rename a field
-In `backend/src/moneybriz/app.py`, change `is_debt: bool` to `in_debt: bool`, and `is_debt=is_debt(` to `in_debt=is_debt(`. Then run:
-```sh
-scripts/generate-client.sh
-(cd frontend && npm run build)
-(cd frontend && npm test)
-```
-
-<details>
-<summary>Result</summary>
-
-The build stops. The first error is:
-```
-src/AccountList.tsx(54,25): error TS2551: Property 'is_debt' does not exist on type 'AccountView'. Did you mean 'in_debt'?
-```
-TypeScript found the exact line that would have shown debt in black, without opening the page. This is why the client is generated.
-
-Vitest **still passes**, because its fake API returns the old field. A passing test with a fake does not prove that the real parts fit together. The build and Playwright cover that.
-
-</details>
-
-Undo: `git restore backend frontend`
-
-## 8. How to review a frontend change
+## 4. How to review a frontend change
 
 You do not need to understand every line. Check these in order:
 
@@ -340,22 +218,6 @@ Mark anything you cannot explain and ask. Useful questions for an AI agent:
 - "Which test fails if I remove this?"
 - "Is there a simpler way to write this component?"
 
-## 9. Glossary
+New words are in the [glossary](README.md#4-glossary).
 
-| Term | Meaning |
-|---|---|
-| **Build** | Turning source code into files the browser can run |
-| **Client** | Code that calls an API |
-| **Component** | A function that returns part of a page |
-| **Effect** | Code React runs after drawing |
-| **End-to-end test** | A test that uses the whole running app |
-| **JSX** | HTML-like syntax inside TypeScript |
-| **Lint** | Automatic checks for mistakes and style |
-| **Lock file** | The exact version of every installed package |
-| **Mock** | A stand-in for a real part, used in tests |
-| **OpenAPI schema** | A description of an API that programs can read |
-| **Props** | The inputs of a component |
-| **Ref** | A pointer to a real element on the page |
-| **State** | Values a component remembers. Changing one redraws it |
-
-**Official documentation:** [React](https://react.dev/learn) · [TypeScript](https://www.typescriptlang.org/docs/) · [Tailwind](https://tailwindcss.com/docs) · [GitHub Actions](https://docs.github.com/en/actions)
+**Official documentation:** [React](https://react.dev/learn) · [TypeScript](https://www.typescriptlang.org/docs/) · [Tailwind](https://tailwindcss.com/docs)
