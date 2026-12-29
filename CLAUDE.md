@@ -28,6 +28,7 @@ If a spec is unclear, contradictory or missing a case, stop and ask. Don't guess
 Run from the repo root, with Node from `.nvmrc` (`nvm use`) and uv installed.
 
 - Run the app: `./start.sh`, then open http://127.0.0.1:8000. It also installs and builds what it needs.
+- Go back to a backup: stop the app, then `./restore.sh`. For the owner to run: it uses the real data. Test it only with `MONEYBRIZ_DATA_DIR` set to a temporary folder.
 - Install for development: `(cd backend && uv sync --locked)` and `(cd frontend && npm ci && npx playwright install chromium)`
 - Backend tests: `(cd backend && uv run pytest)`
 - Frontend tests: `(cd frontend && npm test)`

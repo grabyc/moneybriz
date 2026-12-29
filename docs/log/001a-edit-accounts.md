@@ -1,6 +1,6 @@
 # Slice 1a: Edit and delete accounts
 
-**Spec:** specs/001a-edit-accounts.md | **PR:** [to add] | **Result:** [to add after review]
+**Spec:** specs/001a-edit-accounts.md | **PR:** #10, merged 2026-12-29 | **Result:** 4 of 4 acceptance checks pass
 
 ## Outcome
 Any detail of an account can be corrected, and an account can be deleted after confirming.

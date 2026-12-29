@@ -9,8 +9,9 @@ The backend is the Python program that holds the rules and the data. It lives in
 2. [What each backend file is for](#2-what-each-backend-file-is-for)
 3. [Following one account](#3-following-one-account)
 4. [Patterns worth knowing](#4-patterns-worth-knowing)
-5. [How the data stays private](#5-how-the-data-stays-private)
-6. [How to review a backend change](#6-how-to-review-a-backend-change)
+5. [Backups](#5-backups)
+6. [How the data stays private](#6-how-the-data-stays-private)
+7. [How to review a backend change](#7-how-to-review-a-backend-change)
 
 ## 1. What the backend tools do
 
@@ -34,7 +35,9 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `accounts.py` | The account rules: what is valid, what counts as debt | `money.py` |
 | `storage.py` | Saves and loads accounts | `accounts.py` |
 | `app.py` | The API: receives requests and sends answers | All of the above |
-| `__main__.py` | Starts the app, and decides the address and the data folder | `app.py` |
+| `backup.py` | Copies the data file, and puts a copy back | Nothing else |
+| `restore.py` | The questions `./restore.sh` asks in the terminal | `backup.py`, `__main__.py` |
+| `__main__.py` | Starts the app, and decides the address and the data folder | `app.py`, `backup.py` |
 | `export_openapi.py` | Writes the API description used to generate the frontend client | `app.py` |
 
 **Why they are separate:** `money.py` and `accounts.py` know nothing about the web or the database. You can test a money rule without starting anything, and change how data is saved without touching the rules.
@@ -45,6 +48,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_money.py` | Reading and showing amounts |
 | `test_accounts.py` | The examples and edge cases of spec 001, through the API |
 | `test_edit_accounts.py` | The examples and edge cases of spec 001a: editing and deleting |
+| `test_backup.py`, `test_restore.py` | The examples and edge cases of spec 001b |
 | `test_app.py` | The test message, and serving the built page |
 | `test_main.py` | The app listens on this computer only |
 | `test_safety.py` | Unknown host names are refused, and the agent may not open `data/` |
@@ -179,7 +183,34 @@ def test_date_is_read_day_first(app: App, day: str):
 ```
 pytest runs the function once per value and reports each one separately. In `test_accounts.py`, `id="5"` ties a case to example 5 of the spec.
 
-## 5. How the data stays private
+## 5. Backups
+
+```python
+with lock(folder):
+    back_up(folder, date.today())
+    …
+    uvicorn.run(create_app(DIST_DIR, folder / DATA_FILE), host=HOST, port=PORT)
+```
+This is the start of the app, in `__main__.py`. The copy is made before the app runs, so nothing can change meanwhile.
+
+- **`with lock(folder)`** reserves the data while the code inside runs. A second start, or `./restore.sh`, finds it taken and stops. The system releases it even after a crash.
+- **`back_up`** first checks that the data is not damaged. If the check or the copy fails, the app does not start.
+
+```python
+os.replace(partial, target)
+```
+In `backup.py`, each copy is written under a temporary name and renamed at the end. Renaming happens in one step, so a half-made copy never looks like a real one.
+
+```python
+def lock(folder: Path) -> Iterator[None]:
+    …
+    yield
+```
+A function with `@contextmanager` can be used in a `with`. The part before `yield` runs at the start, and the part after it at the end, also when something fails.
+
+**What backups do not cover:** a broken, lost or stolen computer, and changes made since the last copy.
+
+## 6. How the data stays private
 
 | Protection | Where |
 |---|---|
@@ -189,9 +220,9 @@ pytest runs the function once per value and reports each one separately. In `tes
 | Tests never use real data | `conftest.py` sets `MONEYBRIZ_DATA_DIR` to a temporary folder |
 | Account and card numbers are not stored by accident: a nickname with 8 or more digits is refused | `_read_nickname` in `accounts.py` |
 
-There is no login, so anyone who uses your computer account can open the data file.
+There is no login, so anyone who uses your computer account can open the data file and its copies. A deleted account stays in the copies until newer ones replace them.
 
-## 6. How to review a backend change
+## 7. How to review a backend change
 
 1. **Tests:** read them first. Do they match the spec's examples? Was any test removed or loosened?
 2. **Money:** is it always whole cents? Look for `float`, `/` and `round`. Is ARS ever added to USD?
