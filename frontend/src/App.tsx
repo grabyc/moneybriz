@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AccountForm from './AccountForm'
 import AccountList from './AccountList'
 import { listAccounts, type AccountView } from '@/client'
@@ -17,6 +17,7 @@ export default function App() {
   const [accounts, setAccounts] = useState<AccountView[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
+  const addButton = useRef<HTMLButtonElement>(null)
 
   async function load() {
     const { data } = await listAccounts()
@@ -33,13 +34,19 @@ export default function App() {
     load()
   }
 
+  async function accountDeleted() {
+    await load()
+    // The Edit button that had the focus is gone, so keyboard users continue from here.
+    addButton.current?.focus()
+  }
+
   return (
     <main className="mx-auto grid max-w-3xl grid-cols-1 gap-6 p-6">
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">MoneyBriz</h1>
         <Dialog open={formOpen} onOpenChange={setFormOpen}>
           <DialogTrigger asChild>
-            <Button>Add account</Button>
+            <Button ref={addButton}>Add account</Button>
           </DialogTrigger>
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <DialogHeader>
@@ -58,7 +65,9 @@ export default function App() {
       )}
       {!failed && accounts === null && <p>Loading…</p>}
       {accounts?.length === 0 && <p>No accounts yet. Add your first one to start.</p>}
-      {accounts && accounts.length > 0 && <AccountList accounts={accounts} />}
+      {accounts && accounts.length > 0 && (
+        <AccountList accounts={accounts} onSaved={load} onDeleted={accountDeleted} />
+      )}
     </main>
   )
 }

@@ -23,9 +23,12 @@ function toDate(text: string) {
   return date.getMonth() === month - 1 ? date : undefined
 }
 
-// Takes the same props as Input, and adds a button that opens a calendar.
-export default function DateField(props: ComponentProps<typeof Input>) {
-  const [text, setText] = useState(() => toText(new Date()))
+type Props = ComponentProps<typeof Input> & { initial?: string }
+
+// Takes the same props as Input, and adds a button that opens a calendar. Starts with today, unless
+// it gets an initial date.
+export default function DateField({ initial, ...props }: Props) {
+  const [text, setText] = useState(() => initial ?? toText(new Date()))
   const [open, setOpen] = useState(false)
   const date = toDate(text)
 

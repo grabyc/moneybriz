@@ -31,10 +31,13 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 |---|---|
 | `src/App.tsx` | The page: loads the accounts and opens the form |
 | `src/AccountList.tsx` | The list, with one table per currency |
-| `src/AccountForm.tsx` | The form in the dialog |
+| `src/AccountForm.tsx` | The form for adding and editing |
+| `src/EditAccount.tsx` | The Edit button of a row, and its dialog |
+| `src/DeleteAccount.tsx` | The delete button, and the question it asks |
 | `src/DateField.tsx` | The date field and its calendar, used by the form |
 | `src/App.test.tsx` | Tests for the page, the list and the form |
-| `e2e/accounts.spec.ts` | Test for the whole app |
+| `e2e/accounts.spec.ts` | Test for the whole app: adding an account |
+| `e2e/edit-accounts.spec.ts` | The same for editing and deleting |
 
 **Files you will rarely touch**
 | File | Purpose |
@@ -42,7 +45,7 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 | `index.html` | The nearly empty page that React fills |
 | `src/main.tsx` | Puts `App` into `index.html` |
 | `src/index.css` | Loads Tailwind and defines the theme colours |
-| `src/components/ui/` | Card, Button, Dialog, Input, Label, Popover and Calendar. Added by shadcn/ui, but yours to edit |
+| `src/components/ui/` | Card, Button, Dialog, Alert dialog, Input, Label, Popover and Calendar. Added by shadcn/ui, but yours to edit |
 | `src/lib/utils.ts` | A small helper that shadcn/ui components can use |
 
 **Settings**
@@ -67,13 +70,13 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 
 ## 3. Reading the page's code
 
-Read the four files in this order. The excerpts are shortened with `…`.
+Read the six files in this order. The excerpts are shortened with `…`.
 
 ### App.tsx: the page
 
 **Imports**
 ```tsx
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 …
 import { listAccounts, type AccountView } from '@/client'
 ```
@@ -120,14 +123,22 @@ useEffect(() => {
 
 **Props**
 ```tsx
-export default function AccountList({ accounts }: { accounts: AccountView[] }) {
+type ListProps = { accounts: AccountView[]; onSaved: () => void; onDeleted: () => void }
+…
+export default function AccountList(props: ListProps) {
 ```
-Props are a component's inputs. `App` passes them like HTML attributes: `<AccountList accounts={accounts} />`.
+Props are a component's inputs, and `type` gives their description a name. `App` passes them like HTML attributes: `<AccountList accounts={accounts} … />`.
+
+A prop can be a function. When an account is saved, the row calls `onSaved()`, and `App` decides what happens: load the list again. The type `() => void` means "takes nothing, returns nothing".
 
 **Drawing a list**
 ```tsx
 {own.map((account) => (
-  <AccountRow key={account.id} account={account} />
+  <AccountRow
+    key={account.id}
+    account={account}
+    …
+  />
 ))}
 ```
 `map` makes one row per account, like a Python list comprehension. `key` tells React which row is which when the list changes.
@@ -140,11 +151,23 @@ Not visible, but screen readers announce it: "-80.000,00 owed".
 
 ### AccountForm.tsx: sending what the user typed
 
-**A component that reports back**
+**One form for adding and editing**
 ```tsx
-export default function AccountForm({ onSaved }: { onSaved: () => void }) {
+type Props = { account?: AccountView; onSaved: () => void }
 ```
-A prop can be a function. The form calls `onSaved()`, and `App` decides what happens: close the dialog and reload. The type `() => void` means "takes nothing, returns nothing".
+The `?` makes `account` optional. Without it, the form is empty and adds an account. With it, the form starts filled in and saves changes.
+
+```tsx
+defaultValue={account?.nickname}
+```
+The text the field starts with. After that, the browser remembers what is typed.
+
+```tsx
+const { data, error } = account
+  ? await updateAccount({ path: { account_id: account.id }, body })
+  : await createAccount({ body })
+```
+`condition ? a : b` is Python's `a if condition else b`.
 
 **Reading the form**
 ```tsx
@@ -173,21 +196,24 @@ useEffect(() => {
 
 **Passing everything along**
 ```tsx
-export default function DateField(props: ComponentProps<typeof Input>) {
+type Props = ComponentProps<typeof Input> & { initial?: string }
+…
+export default function DateField({ initial, ...props }: Props) {
   …
   <Input {...props} … />
 ```
-`ComponentProps<typeof Input>` means "the same props that `Input` takes". `{...props}` passes them all on, like `**kwargs` in Python.
+`ComponentProps<typeof Input>` means "the same props that `Input` takes", and `&` adds one more. `{ initial, ...props }` takes `initial` out and keeps the rest together. `{...props}` passes them all on, like `**kwargs` in Python.
 
 **A controlled input**
 ```tsx
-const [text, setText] = useState(() => toText(new Date()))
+const [text, setText] = useState(() => initial ?? toText(new Date()))
 …
 value={text}
 onChange={(event) => setText(event.target.value)}
 ```
 - In the other fields, the browser remembers what was typed. Here React does, because two things change the text: typing, and picking a day.
-- `() => toText(new Date())` is a function, so React works out today's date only once, when the form opens.
+- `initial ?? …` uses the saved date when there is one, and today otherwise.
+- `() => …` is a function, so React works this out only once, when the form opens.
 
 **A value worked out from state**
 ```tsx
@@ -200,6 +226,22 @@ This runs each time the text changes, so the calendar always matches the field. 
 <Popover open={open} onOpenChange={setOpen}>
 ```
 `open` says if the calendar is visible. `Popover` calls `setOpen` when you click the button, click outside or press Esc. `pick` also closes it.
+
+### EditAccount.tsx and DeleteAccount.tsx: a dialog per row
+
+**Each row has its own state**
+
+Every row draws its own `EditAccount`, and each one remembers if its dialog is open. Closing the dialog removes the form, so unsaved changes are discarded.
+
+**A ref that remembers**
+```tsx
+const deleted = useRef(false)
+```
+A ref can also hold a value. Unlike state, changing it does not redraw the page. Here it remembers that the account was deleted until the dialog has closed. Then the page moves the focus to "Add account", because the Edit button is gone.
+
+**A question before deleting**
+
+`AlertDialog` is a dialog for decisions. It puts the focus on Cancel, and clicking outside does not close it.
 
 ## 4. How to review a frontend change
 

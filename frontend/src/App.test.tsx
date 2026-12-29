@@ -1,10 +1,21 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
-import { createAccount, listAccounts, type AccountView } from '@/client'
+import {
+  createAccount,
+  deleteAccount,
+  listAccounts,
+  updateAccount,
+  type AccountView,
+} from '@/client'
 
 // Replace the generated client with a stand-in, so these tests need no server.
-vi.mock('@/client', () => ({ createAccount: vi.fn(), listAccounts: vi.fn() }))
+vi.mock('@/client', () => ({
+  createAccount: vi.fn(),
+  deleteAccount: vi.fn(),
+  listAccounts: vi.fn(),
+  updateAccount: vi.fn(),
+}))
 
 const bank: AccountView = {
   id: 1,
@@ -12,6 +23,7 @@ const bank: AccountView = {
   type: 'savings',
   currency: 'ARS',
   opening_balance: '150.000,50',
+  typed_balance: '150.000,50',
   is_debt: false,
   balance_meaning: 'available',
   opening_date: '01/12/2026',
@@ -23,6 +35,7 @@ const visa: AccountView = {
   type: 'credit_card',
   currency: 'USD',
   opening_balance: '-80,00',
+  typed_balance: '80,00',
   is_debt: true,
   balance_meaning: 'owed',
 }
@@ -234,4 +247,170 @@ test('cannot be submitted twice while saving', async () => {
   fireEvent.click(await form.findByRole('button', { name: 'Saving…' }))
 
   expect(createAccount).toHaveBeenCalledTimes(1)
+})
+
+// Spec 001a: editing and deleting
+
+const TYPE_NOTICE = 'You changed the type. Check that this amount is still right.'
+
+async function openEdit(nickname: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Edit ${nickname}` }))
+  return within(await screen.findByRole('dialog', { name: 'Edit account' }))
+}
+
+async function askToDelete(nickname: string) {
+  const form = await openEdit(nickname)
+  fireEvent.click(form.getByRole('button', { name: 'Delete account' }))
+  return within(await screen.findByRole('alertdialog', { name: `Delete ${nickname}?` }))
+}
+
+test('fills in the edit form as the account would be typed', async () => {
+  listReturns(bank, visa)
+  render(<App />)
+  const form = await openEdit('Visa USD')
+  const value = (label: string) => (form.getByLabelText(label) as HTMLInputElement).value
+  const checked = (label: string) => (form.getByLabelText(label) as HTMLInputElement).checked
+
+  expect(value('Nickname')).toBe('Visa USD')
+  expect([checked('Savings'), checked('Credit card')]).toEqual([false, true])
+  expect([checked('ARS'), checked('USD')]).toEqual([false, true])
+  expect(value('Opening balance')).toBe('80,00')
+  expect(value('Opening date')).toBe('01/12/2026')
+  expect(form.getByText(/Amount you owe/)).toBeTruthy()
+})
+
+test('saves the changes, then closes and shows them', async () => {
+  listReturns(bank)
+  vi.mocked(updateAccount).mockResolvedValue({ data: bank } as never)
+  render(<App />)
+  const form = await openEdit('Main bank')
+  fireEvent.change(form.getByLabelText('Nickname'), { target: { value: 'Bank' } })
+  listReturns({ ...bank, nickname: 'Bank' })
+  fireEvent.click(form.getByRole('button', { name: 'Save changes' }))
+
+  expect(await screen.findByText('Bank')).toBeTruthy()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(createAccount).not.toHaveBeenCalled()
+  expect(updateAccount).toHaveBeenCalledWith({
+    path: { account_id: 1 },
+    body: {
+      nickname: 'Bank',
+      type: 'savings',
+      currency: 'ARS',
+      opening_balance: '150.000,50',
+      opening_date: '01/12/2026',
+    },
+  })
+})
+
+test('asks to check the balance only while the type differs from the saved one', async () => {
+  listReturns(bank)
+  render(<App />)
+  const form = await openEdit('Main bank')
+  expect(form.queryByText(TYPE_NOTICE)).toBeNull()
+
+  fireEvent.click(form.getByLabelText('Credit card'))
+  expect(form.getByText(TYPE_NOTICE)).toBeTruthy()
+  expect((form.getByLabelText('Opening balance') as HTMLInputElement).value).toBe('150.000,50')
+
+  fireEvent.click(form.getByLabelText('Savings'))
+  expect(form.queryByText(TYPE_NOTICE)).toBeNull()
+})
+
+test('does not show the type notice when adding an account', async () => {
+  render(<App />)
+  const form = await openForm()
+  fireEvent.click(form.getByLabelText('Credit card'))
+  expect(form.queryByText(TYPE_NOTICE)).toBeNull()
+})
+
+test('discards the changes when the edit dialog is closed', async () => {
+  listReturns(bank)
+  render(<App />)
+  const form = await openEdit('Main bank')
+  fireEvent.change(form.getByLabelText('Nickname'), { target: { value: 'Other' } })
+  fireEvent.click(form.getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  const again = await openEdit('Main bank')
+  expect((again.getByLabelText('Nickname') as HTMLInputElement).value).toBe('Main bank')
+  expect(updateAccount).not.toHaveBeenCalled()
+})
+
+test.each([
+  [
+    'the app cannot be reached',
+    new TypeError('Failed to fetch'),
+    'Could not save the account. Check that MoneyBriz is running, then try again.',
+  ],
+  [
+    'the app crashes', // The answer is then plain text, not JSON.
+    'Internal Server Error',
+    'Could not save the account. Check that MoneyBriz is running, then try again.',
+  ],
+  [
+    'the account is gone',
+    { text: 'This account no longer exists.' },
+    'This account no longer exists.',
+  ],
+])('keeps the edit form open with a message when %s', async (_, error, message) => {
+  listReturns(bank)
+  vi.mocked(updateAccount).mockResolvedValue({ error } as never)
+  render(<App />)
+  const form = await openEdit('Main bank')
+  fireEvent.change(form.getByLabelText('Nickname'), { target: { value: 'Other' } })
+  fireEvent.click(form.getByRole('button', { name: 'Save changes' }))
+
+  expect((await form.findByRole('alert')).textContent).toBe(message)
+  expect((form.getByLabelText('Nickname') as HTMLInputElement).value).toBe('Other')
+})
+
+test('shows field errors in the edit form', async () => {
+  listReturns(bank)
+  vi.mocked(updateAccount).mockResolvedValue({ error: { errors: { nickname: 'Taken.' } } } as never)
+  render(<App />)
+  const form = await openEdit('Main bank')
+  fireEvent.click(form.getByRole('button', { name: 'Save changes' }))
+  expect(await form.findByText('Taken.')).toBeTruthy()
+})
+
+test('deletes an account only after confirming', async () => {
+  listReturns(bank, visa)
+  vi.mocked(deleteAccount).mockResolvedValue({ data: {} } as never)
+  render(<App />)
+  const question = await askToDelete('Main bank')
+  expect(question.getByText("This can't be undone.")).toBeTruthy()
+  expect(document.activeElement).toBe(question.getByRole('button', { name: 'Cancel' }))
+  expect(deleteAccount).not.toHaveBeenCalled()
+
+  listReturns(visa)
+  fireEvent.click(question.getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(screen.queryByText('Main bank')).toBeNull())
+  expect(deleteAccount).toHaveBeenCalledWith({ path: { account_id: 1 } })
+  expect(screen.getByText('Visa USD')).toBeTruthy()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('cancelling the deletion changes nothing and goes back to the form', async () => {
+  listReturns(bank)
+  render(<App />)
+  const question = await askToDelete('Main bank')
+  fireEvent.click(question.getByRole('button', { name: 'Cancel' }))
+
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(screen.getByRole('dialog', { name: 'Edit account' })).toBeTruthy()
+  expect(deleteAccount).not.toHaveBeenCalled()
+})
+
+test('keeps the question open with a message when deleting fails', async () => {
+  listReturns(bank)
+  vi.mocked(deleteAccount).mockResolvedValue({ error: new TypeError('Failed to fetch') } as never)
+  render(<App />)
+  const question = await askToDelete('Main bank')
+  fireEvent.click(question.getByRole('button', { name: 'Delete' }))
+
+  expect((await question.findByRole('alert')).textContent).toBe(
+    'Could not delete the account. Check that MoneyBriz is running, then try again.',
+  )
 })

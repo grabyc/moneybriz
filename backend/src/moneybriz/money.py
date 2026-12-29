@@ -38,3 +38,8 @@ def format_amount(cents: int) -> str:
     """Show cents as 150.000,50. No sign: it depends on the account type."""
     whole, decimals = divmod(abs(cents), 100)
     return f"{whole:,}".replace(",", ".") + f",{decimals:02}"
+
+
+def typed_amount(cents: int) -> str:
+    """Show cents as the user would type them. parse_amount reads the result back."""
+    return f"-{format_amount(cents)}" if cents < 0 else format_amount(cents)
