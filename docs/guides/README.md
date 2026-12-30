@@ -10,6 +10,7 @@ These guides describe the repo as it was after slice 1b, when accounts could be 
 | Read or review Python code | [Backend](backend.md) |
 | Read or review the page's code | [Frontend](frontend.md) |
 | Understand the checks on a pull request, or fix a red one | [CI](ci.md) |
+| See the design, with diagrams | [Architecture](../architecture/README.md) |
 | Know why something was decided | [Decisions](../decisions/) |
 
 **On this page**
@@ -47,7 +48,7 @@ Node is only needed to build and test. Once built, the app is Python plus files 
 | `frontend/src/client/` | Where the two meet: code generated from the backend, used by the page |
 | `.github/workflows/ci.yml` | The checks that run on every pull request. See the [CI guide](ci.md) |
 | `specs/` | What to build. The source of truth |
-| `docs/` | These guides, the reasons behind decisions, and a log of each slice |
+| `docs/` | These guides, the architecture, the reasons behind decisions, and a log of each slice |
 | `scripts/` | Generates the client, and checks that it is up to date |
 | `data/` | The household's real data and its backups. Not in git |
 | `start.sh` | Installs, builds and starts the app |

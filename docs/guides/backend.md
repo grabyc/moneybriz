@@ -53,6 +53,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_main.py` | The app listens on this computer only |
 | `test_safety.py` | Unknown host names are refused, and the agent may not open `data/` |
 | `test_data_folder.py` | Data goes to the right folder |
+| `test_architecture.py` | The rules don't use web or database code |
 | `conftest.py` | Not a test: gives every test its own empty data folder |
 
 **Settings:** `pyproject.toml` lists the packages and the tool settings. `uv.lock` records the exact version of every package, and uv writes it.

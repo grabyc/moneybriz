@@ -22,4 +22,6 @@ It saves your current data first, so you can undo it. The copies are on the same
 ## Learn more
 Development commands are in [CLAUDE.md](CLAUDE.md#commands).
 
+To learn how the app is designed, and why, read [the architecture](docs/architecture/README.md).
+
 To learn how the code works, start with [the guides](docs/guides/README.md).
