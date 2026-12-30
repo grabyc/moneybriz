@@ -22,6 +22,7 @@ If a spec is unclear, contradictory or missing a case, stop and ask. Don't guess
 - The frontend calls the API only through the client generated from the OpenAPI schema. Never edit generated code by hand.
 - FastAPI serves the built frontend, so the household runs one app at one local address.
 - The owner is learning TypeScript and React. Prefer simple function components, and explain every pattern and component until this line is removed from this guide.
+- If a change alters the structure, data model or stack, update `docs/architecture/` in the same PR.
 - No login, cloud or multi-user code. The online version is a future release with its own spec.
 
 ## Commands

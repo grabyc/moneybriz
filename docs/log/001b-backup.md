@@ -1,6 +1,6 @@
 # Slice 1b: Backup and restore
 
-**Spec:** specs/001b-backup.md | **PR:** [to add] | **Result:** [to add after review]
+**Spec:** specs/001b-backup.md | **PR:** #11, merged 2026-12-29 | **Result:** 4 of 4 acceptance checks pass
 
 ## Outcome
 The app copies its data once per day with changes, and keeps the last 5 copies. One
@@ -9,9 +9,9 @@ command goes back to a copy. A damaged data file stops the app with an explanati
 ## Time
 | Step | Hours |
 |---|---|
-| Interview, spec and plan review | [you] |
-| Backend review | [you] |
-| Total | [you] |
+| Interview, spec and plan review | 0.5 |
+| Backend review | 0.5 |
+| Total | 1 |
 
 ## The loop
 - **Spec:** two rounds of questions, six in total. The second round came from two answers
@@ -32,16 +32,15 @@ command goes back to a copy. A damaged data file stops the app with an explanati
 | "Your previous data was saved" appeared when there was none | Reading the code again | Fixed, with a test |
 
 ## Defects found after merge
-[to add]
+None
 
 ## Lessons
 1. A clear message can still be wrong. Check it against what really happened.
-2. [you]
 
 ## Change for the next slice
-- [you]
+- nothing in mind
 
 ## Open items
-- Before real data: a decision on the sandbox.
+- Sandbox: decided on 2026-12-30 not to add one.
 - Accepted: a broken, lost or stolen computer loses everything.
 - Slice 2 must decide what happens to older copies when the database structure changes.
