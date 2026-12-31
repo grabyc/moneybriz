@@ -1,6 +1,6 @@
 # Architecture: overview
 
-How MoneyBriz is designed, and why. It describes the app as it was after slice 1b: accounts can be added, edited and deleted, and the data has backups.
+How MoneyBriz is designed, and why. It describes the app during slice 2a: accounts can be added, edited and deleted, the data has backups, and the backend can record movements. The page can't show or add movements yet.
 
 | You want to know | Read |
 |---|---|
@@ -94,6 +94,8 @@ Each decision is recorded with its reason and the alternatives. These shape the 
 | The backend sends amounts ready to display | [A7](../decisions/001-accounts.md#a7) |
 | One form and one set of rules for adding and editing | [A8](../decisions/001a-edit-accounts.md#a8) |
 | A lock on the data, not a check of the port | [A9](../decisions/001b-backup.md#a9) |
+| Calculate the current balance, never store it | [A10](../decisions/002a-movements.md#a10) |
+| Check and save with the data reserved | [A11](../decisions/002a-movements.md#a11) |
 | Listen on 127.0.0.1 only, and test it | [S1](../decisions/000-setup.md#s1) |
 | A deleted account's number is never reused | [S8](../decisions/001a-edit-accounts.md#s8) |
 | Copies stay on the same disk | [S9](../decisions/001b-backup.md#s9) |
@@ -104,14 +106,12 @@ All of them are in [`docs/decisions/`](../decisions/).
 ## 6. Planned
 None of this exists yet, so the other pages don't describe it. The [brief](../product-brief-moneybriz.md#6-version-1-scope) has the details.
 
-- Income, spending and transfers (slices 2a and 2b)
+- Income and spending on the page (the rest of slice 2a), and transfers (slice 2b)
 - Importing movements from a file (slice 3)
 - Payee rules (slice 4)
 - Spending by category, and balances per currency (slice 5)
 - AI suggestions (slice 6). Before it, the owner decides whether real descriptions may leave the computer. The default is no
 - An online version, as a future release
-
-Slice 2 must first settle two questions: what can still be edited or deleted once an account has movements, and what happens to old data files and backups when the tables change.
 
 ## 7. About this documentation
 - **[arc42](https://arc42.org/overview)** gives the topics, and the **[C4 model](https://c4model.com/)** gives the levels of the diagrams: context, containers and components. C4's fourth level, code, is left out: it goes out of date quickly, and the code is short.

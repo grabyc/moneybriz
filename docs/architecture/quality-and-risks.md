@@ -19,7 +19,8 @@ What every part must respect, how quality is checked, and what is not solved yet
 | Kind | What happens |
 |---|---|
 | Something typed is wrong | One message per field, all at once. Nothing is saved |
-| The account was deleted meanwhile | A message that it no longer exists |
+| The account or movement was deleted meanwhile | A message that it no longer exists |
+| An account with movements is deleted | Refused, saying how many movements it has |
 | The app isn't running | The page says so, and keeps what was typed |
 | The data is damaged, or the copy fails | The app doesn't start, and the terminal explains how to restore |
 
@@ -33,7 +34,7 @@ There is no login, so the protection comes from who can reach the app and its da
 | A malicious website sends requests from your browser | The app accepts only JSON and gives no other site permission, so the browser or the app refuses them | Tried by hand on 2026-12-30. No automated test |
 | Real data is published | `data/` is excluded from git, and tests always use another folder | `test_data_folder.py`, `conftest.py` |
 | Keys or passwords are published | gitleaks scans the whole git history | CI, `secrets` |
-| Account or card numbers are stored by accident | A nickname with 8 or more digits is refused | `test_accounts.py` |
+| Account or card numbers are stored by accident | A nickname with 8 or more digits is refused, and so is a payee or note with 8 or more in a row | `test_accounts.py`, `test_movements.py` |
 
 **Not protected:** anyone who uses the same computer account can open the data, which is not encrypted.
 
@@ -57,9 +58,10 @@ Each goal as a situation that can be checked.
 |---|---|---|---|
 | Correct | Someone types `150.000,50` | Saved as exactly 15000050 cents, and shown the same way | `test_money.py` |
 | Correct | Someone types `0.500`, which could mean two things | Refused with an explanation, never guessed | `test_money.py` |
-| Correct | The calculated balance is compared with a bank statement | Exact match on 2 accounts (a target from the brief) | Not possible until slice 2 |
+| Correct | The calculated balance is compared with a bank statement | Exact match on 2 accounts (a target from the brief) | Not possible until movements can be added on the page |
 | Private | Another device tries to connect | No answer | `test_main.py` |
 | Recoverable | The data file is damaged | The app doesn't start, and a copy can be restored | `test_backup.py`, `test_restore.py` |
+| Recoverable | A new version opens data saved before movements existed | Nothing is lost, and movements start empty | `test_movements.py` |
 | Recoverable | The wrong copy is restored | The restore can be undone | `test_restore.py` |
 | Easy to review | A rule file starts to use web or database code | The build fails | `test_architecture.py` |
 | Easy to review | An API field is renamed | The page's build fails and names the line | `client` and `frontend` in CI |
@@ -83,8 +85,8 @@ The [brief](../product-brief-moneybriz.md#10-main-risks) lists the product risks
 
 | Gap | Why it matters | When to decide |
 |---|---|---|
-| Nothing updates existing data files when the tables change | A new version could fail to open real data or an old copy | Slice 2, before its first new table |
-| `backup.py` counts only accounts | From slice 2, a list of copies should also say something about movements | Slice 2 |
+| Nothing updates a table that already exists. New tables are added by themselves | If a later slice changes a table, the app could fail to open real data or an old copy | Before the first change to an existing table |
+| `backup.py` counts only accounts | The list of copies doesn't say how many movements each one has | Not planned |
 | If two tabs edit the same account, the last save wins | A change can be lost without a warning | If it happens in real use |
 | FastAPI's `/docs` and `/redoc` load files from the internet | A local app contacts outside services when a developer opens them | Not planned |
 | CI doesn't run on `main` after a merge, and branches need not be up to date | Two changes that pass separately could fail together | Not planned |

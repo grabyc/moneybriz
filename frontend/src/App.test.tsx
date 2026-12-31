@@ -27,6 +27,8 @@ const bank: AccountView = {
   is_debt: false,
   balance_meaning: 'available',
   opening_date: '01/12/2026',
+  current_balance: { amount: '150.000,50', is_debt: false, meaning: 'available' },
+  movement_count: 0,
 }
 const visa: AccountView = {
   ...bank,
@@ -38,6 +40,7 @@ const visa: AccountView = {
   typed_balance: '80,00',
   is_debt: true,
   balance_meaning: 'owed',
+  current_balance: { amount: '-80,00', is_debt: true, meaning: 'owed' },
 }
 
 function listReturns(...accounts: AccountView[]) {

@@ -1,7 +1,7 @@
 # Guide: the whole picture
 
 For someone who knows basic Python but is new to web apps, React, TypeScript and GitHub Actions.
-These guides describe the repo as it was after slice 1b, when accounts could be added, edited and deleted, and the data had backups. Open each file next to the guide as you read.
+These guides describe the repo during slice 2a: accounts can be added, edited and deleted, the data has backups, and the backend can record movements, which the page doesn't show yet. Open each file next to the guide as you read.
 
 **Which guide to read**
 | You want to | Read |

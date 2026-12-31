@@ -5,20 +5,6 @@ export type ClientOptions = {
 };
 
 /**
- * AccountErrors
- *
- * One message per wrong field.
- */
-export type AccountErrors = {
-    /**
-     * Errors
-     */
-    errors: {
-        [key: string]: string;
-    };
-};
-
-/**
  * AccountForm
  *
  * What the user typed, unchecked. An empty text means the field was left blank.
@@ -44,6 +30,23 @@ export type AccountForm = {
      * Opening Date
      */
     opening_date?: string;
+};
+
+/**
+ * AccountPage
+ *
+ * One account and its movements, in the order they are shown.
+ */
+export type AccountPage = {
+    account: AccountView;
+    /**
+     * Upcoming
+     */
+    upcoming: Array<MovementView>;
+    /**
+     * Movements
+     */
+    movements: Array<MovementView>;
 };
 
 /**
@@ -87,12 +90,70 @@ export type AccountView = {
      * Opening Date
      */
     opening_date: string;
+    current_balance: BalanceView;
+    /**
+     * Movement Count
+     */
+    movement_count: number;
+};
+
+/**
+ * BalanceView
+ *
+ * A balance, ready to display.
+ */
+export type BalanceView = {
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Is Debt
+     */
+    is_debt: boolean;
+    /**
+     * Meaning
+     */
+    meaning: string;
+};
+
+/**
+ * Categories
+ */
+export type Categories = {
+    /**
+     * Money Out
+     */
+    money_out: Array<string>;
+    /**
+     * Money In
+     */
+    money_in: Array<string>;
 };
 
 /**
  * Currency
  */
 export type Currency = 'ARS' | 'USD';
+
+/**
+ * Direction
+ */
+export type Direction = 'money_out' | 'money_in';
+
+/**
+ * FormErrors
+ *
+ * One message per wrong field.
+ */
+export type FormErrors = {
+    /**
+     * Errors
+     */
+    errors: {
+        [key: string]: string;
+    };
+};
 
 /**
  * HTTPValidationError
@@ -112,6 +173,84 @@ export type Message = {
      * Text
      */
     text: string;
+};
+
+/**
+ * MovementForm
+ *
+ * What the user typed, unchecked. An empty text means the field was left blank.
+ */
+export type MovementForm = {
+    /**
+     * Direction
+     */
+    direction?: string;
+    /**
+     * Date
+     */
+    date?: string;
+    /**
+     * Amount
+     */
+    amount?: string;
+    /**
+     * Payee
+     */
+    payee?: string;
+    /**
+     * Category
+     */
+    category?: string;
+    /**
+     * Note
+     */
+    note?: string;
+};
+
+/**
+ * MovementOptions
+ *
+ * What the movement form offers to choose from.
+ */
+export type MovementOptions = {
+    categories: Categories;
+    /**
+     * Payees
+     */
+    payees: Array<string>;
+};
+
+/**
+ * MovementView
+ *
+ * A movement, ready to display and to fill in the edit form.
+ */
+export type MovementView = {
+    /**
+     * Id
+     */
+    id: number;
+    direction: Direction;
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Payee
+     */
+    payee: string;
+    /**
+     * Category
+     */
+    category: string;
+    /**
+     * Note
+     */
+    note: string;
 };
 
 /**
@@ -187,7 +326,7 @@ export type CreateAccountErrors = {
     /**
      * Bad Request
      */
-    400: AccountErrors;
+    400: FormErrors;
     /**
      * Validation Error
      */
@@ -219,6 +358,10 @@ export type DeleteAccountData = {
 
 export type DeleteAccountErrors = {
     /**
+     * Conflict
+     */
+    409: Message;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -234,6 +377,40 @@ export type DeleteAccountResponses = {
 };
 
 export type DeleteAccountResponse = DeleteAccountResponses[keyof DeleteAccountResponses];
+
+export type GetAccountData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: number;
+    };
+    query?: never;
+    url: '/api/accounts/{account_id}';
+};
+
+export type GetAccountErrors = {
+    /**
+     * Not Found
+     */
+    404: Message;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAccountError = GetAccountErrors[keyof GetAccountErrors];
+
+export type GetAccountResponses = {
+    /**
+     * Successful Response
+     */
+    200: AccountPage;
+};
+
+export type GetAccountResponse = GetAccountResponses[keyof GetAccountResponses];
 
 export type UpdateAccountData = {
     body: AccountForm;
@@ -251,7 +428,7 @@ export type UpdateAccountErrors = {
     /**
      * Bad Request
      */
-    400: AccountErrors;
+    400: FormErrors;
     /**
      * Not Found
      */
@@ -272,3 +449,125 @@ export type UpdateAccountResponses = {
 };
 
 export type UpdateAccountResponse = UpdateAccountResponses[keyof UpdateAccountResponses];
+
+export type GetMovementOptionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/movement-options';
+};
+
+export type GetMovementOptionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: MovementOptions;
+};
+
+export type GetMovementOptionsResponse = GetMovementOptionsResponses[keyof GetMovementOptionsResponses];
+
+export type CreateMovementData = {
+    body: MovementForm;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: number;
+    };
+    query?: never;
+    url: '/api/accounts/{account_id}/movements';
+};
+
+export type CreateMovementErrors = {
+    /**
+     * Bad Request
+     */
+    400: FormErrors;
+    /**
+     * Not Found
+     */
+    404: Message;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateMovementError = CreateMovementErrors[keyof CreateMovementErrors];
+
+export type CreateMovementResponses = {
+    /**
+     * Successful Response
+     */
+    201: MovementView;
+};
+
+export type CreateMovementResponse = CreateMovementResponses[keyof CreateMovementResponses];
+
+export type DeleteMovementData = {
+    body?: never;
+    path: {
+        /**
+         * Movement Id
+         */
+        movement_id: number;
+    };
+    query?: never;
+    url: '/api/movements/{movement_id}';
+};
+
+export type DeleteMovementErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteMovementError = DeleteMovementErrors[keyof DeleteMovementErrors];
+
+export type DeleteMovementResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteMovementResponse = DeleteMovementResponses[keyof DeleteMovementResponses];
+
+export type UpdateMovementData = {
+    body: MovementForm;
+    path: {
+        /**
+         * Movement Id
+         */
+        movement_id: number;
+    };
+    query?: never;
+    url: '/api/movements/{movement_id}';
+};
+
+export type UpdateMovementErrors = {
+    /**
+     * Bad Request
+     */
+    400: FormErrors;
+    /**
+     * Not Found
+     */
+    404: Message;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateMovementError = UpdateMovementErrors[keyof UpdateMovementErrors];
+
+export type UpdateMovementResponses = {
+    /**
+     * Successful Response
+     */
+    200: MovementView;
+};
+
+export type UpdateMovementResponse = UpdateMovementResponses[keyof UpdateMovementResponses];
