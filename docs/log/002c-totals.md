@@ -1,6 +1,6 @@
 # Slice 2c: Total per currency
 
-**Spec:** specs/002c-totals.md | **PR:** [to add] | **Result:** 4 of 4 acceptance checks pass
+**Spec:** specs/002c-totals.md | **PR:** #15 | **Result:** 4 of 4 acceptance checks pass
 
 ## Outcome
 The account list ends each currency's table with a total: savings minus what is owed on cards.
