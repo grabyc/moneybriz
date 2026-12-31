@@ -1,6 +1,6 @@
 # Slice 2d: Balance after each movement
 
-**Spec:** specs/002d-running-balance.md | **PR:** [to add] | **Result:** 4 of 4 acceptance checks pass
+**Spec:** specs/002d-running-balance.md | **PR:** #16 | **Result:** 4 of 4 acceptance checks pass
 
 ## Outcome
 The account page shows the balance after each movement. For upcoming ones, it is the expected balance.
