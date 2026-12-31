@@ -96,7 +96,7 @@ flowchart TB
 
     subgraph movements["Movements"]
         accountPage["<b>AccountPage</b><br>Loads one account"]
-        movementList["<b>MovementList</b><br>One table of movements"]
+        movementList["<b>MovementList</b><br>One table of movements<br>and balances"]
         editMovement["<b>EditMovement</b><br>Edit dialog of a row"]
         movementForm["<b>MovementForm</b><br>Adds or edits"]
     end
@@ -139,7 +139,7 @@ The [frontend guide](../guides/frontend.md#3-reading-the-pages-code) explains th
 |---|---|---|
 | `GET /api/accounts` | Lists the accounts, sorted, with one total per currency, all ready to display | 200 |
 | `POST /api/accounts` | Adds an account | 201, or 400 with one message per wrong field |
-| `GET /api/accounts/{account_id}` | Gives one account with its upcoming and past movements, in order | 200, or 404 |
+| `GET /api/accounts/{account_id}` | Gives one account with its upcoming and past movements, in order, and the balance after each one | 200, or 404 |
 | `PUT /api/accounts/{account_id}` | Changes an account | 200, 400, or 404 if it no longer exists |
 | `DELETE /api/accounts/{account_id}` | Deletes an account, or does nothing if it is already gone | 204, or 409 if it has movements |
 | `POST /api/accounts/{account_id}/movements` | Adds a movement | 201, 400, or 404 if the account no longer exists |
@@ -188,7 +188,7 @@ erDiagram
 - **The sign of the balance depends on the type.** Positive means money available in a savings account, and money owed on a credit card.
 - **`nickname_key`** is the nickname in a form that ignores capitals. It is unique, so the database itself refuses a duplicate.
 - **The database doesn't check `type`, `currency`, `direction` or `category`.** The rules do, before anything is saved.
-- **The current balance isn't stored.** It is calculated each time from the opening balance and the movements dated up to today, so it can't disagree with them.
+- **No balance is stored,** neither the current one nor the one after each movement. They are calculated each time from the opening balance and the movements, so they can't disagree with them.
 - **The database refuses to delete an account that has movements.** The app checks first, to explain why. SQLite needs `PRAGMA foreign_keys = ON` for this, on each connection.
 
 Both tables are defined in `backend/src/moneybriz/storage.py`. A missing table is added when the app starts, but nothing updates a table that already exists: see [known gaps](quality-and-risks.md#4-known-gaps-and-technical-debt).

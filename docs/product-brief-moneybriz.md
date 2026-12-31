@@ -1,13 +1,15 @@
 # Product Brief: MoneyBriz
 
-**Status:** Draft v0.8, 2026-12-22 | **Owner:** Gabriel Raby
+**Status:** Draft v0.9, 2026-12-31 | **Owner:** Gabriel Raby
 **Purpose:** First AI SDLC pilot project
 
 > Based on the owner's interview answers. Items marked **[A]** are still assumptions.
-> **Changed from v0.7:** stack set to FastAPI and React with TypeScript; slice 0 added for setup; online version listed as a future release.
+> **Changed from v0.8:** version 1 defined as a desktop version; a mobile phone version will be considered in the future. One net total per currency replaces the rule that never added money available and money owed.
 
 ## 1. Summary
 A local tool that records household spending with little typing, keeps payees and categories tidy, and shows spending and account balances per currency.
+
+**Version 1 is a desktop version:** it is designed for a browser window on a computer. A mobile phone version will be considered in the future.
 
 ## 2. Problem
 - Recording spending by hand is tedious.
@@ -40,7 +42,7 @@ The owner and their household, sharing one app on one computer, with no separate
 - No payments, transfers or investment advice
 - No interest tracking, savings goals or budgets (candidates for version 2)
 - No investment accounts, including tracking USD bought with ARS (candidate for a future version)
-- No logins, hosting or mobile app. An online version, usable from any device, is planned as a future release with its own spec
+- No logins or hosting, and no mobile phone version. An online version, usable from any device, is planned as a future release with its own spec
 - No automatic currency conversion
 
 ## 6. Version 1 scope
@@ -63,7 +65,7 @@ The owner and their household, sharing one app on one computer, with no separate
 - The card balance therefore leaves out installments still to come. An opening card balance should leave them out too.
 - **Card payments never convert currency.** USD card spending needs its own USD credit card account, paid from a USD savings account.
 - **A card payment larger than the savings balance is allowed.** The savings account goes negative and shows a warning until income or a transfer from another account covers it.
-- Money available and money owed are shown separately, never added together.
+- Each account shows money available or money owed. Each currency also has one net total: savings minus what is owed on cards.
 - Buying USD with ARS is not a transfer. It belongs to a future investment account. **[A4]** Until then, record it as **"not spending"**: it changes the account balance but stays out of spending totals.
 - ARS and USD are always shown separately, never added together.
 - The model only suggests labels. All arithmetic stays in ordinary, tested code.

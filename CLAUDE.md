@@ -23,6 +23,7 @@ If a spec is unclear, contradictory or missing a case, stop and ask. Don't guess
 - FastAPI serves the built frontend, so the household runs one app at one local address.
 - The owner is learning TypeScript and React. Prefer simple function components, and explain every pattern and component until this line is removed from this guide.
 - If a change alters the structure, data model or stack, update `docs/architecture/` in the same PR.
+- This is a desktop version: design and check pages for a browser window on a computer. A mobile phone version will be considered in the future; don't build for it now.
 - No login, cloud or multi-user code. The online version is a future release with its own spec.
 
 ## Commands

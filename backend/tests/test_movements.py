@@ -369,7 +369,13 @@ def test_the_page_shows_the_account_and_each_movement(app: App):
     assert page["account"]["opening_date"] == "31/12/2026"
     assert page["account"]["movement_count"] == 1
     assert page["movements"] == [
-        {**GROCERIES, "id": movement, "payee": "Ñandú", "note": "Weekly"},
+        {
+            **GROCERIES,
+            "id": movement,
+            "payee": "Ñandú",
+            "note": "Weekly",
+            "balance": {"amount": "79.999,50", "is_debt": False, "meaning": "available"},
+        },
     ]
 
 

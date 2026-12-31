@@ -42,11 +42,11 @@ export type AccountPage = {
     /**
      * Upcoming
      */
-    upcoming: Array<MovementView>;
+    upcoming: Array<ListedMovement>;
     /**
      * Movements
      */
-    movements: Array<MovementView>;
+    movements: Array<ListedMovement>;
 };
 
 /**
@@ -189,6 +189,40 @@ export type HttpValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * ListedMovement
+ *
+ * A movement in the list of its account.
+ */
+export type ListedMovement = {
+    /**
+     * Id
+     */
+    id: number;
+    direction: Direction;
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Payee
+     */
+    payee: string;
+    /**
+     * Category
+     */
+    category: string;
+    /**
+     * Note
+     */
+    note: string;
+    balance: BalanceView;
 };
 
 /**
