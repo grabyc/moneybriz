@@ -1,6 +1,6 @@
 # Slice 2e: Reconciled movements
 
-**Spec:** specs/002e-reconciled.md | **PR:** [to add] | **Result:** 4 of 4 acceptance checks pass
+**Spec:** specs/002e-reconciled.md | **PR:** #17 | **Result:** 4 of 4 acceptance checks pass
 
 ## Outcome
 Each movement has a checkbox to mark it as checked against the bank's statement. While marked, its
