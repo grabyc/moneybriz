@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import AccountForm from './AccountForm'
 import AccountList from './AccountList'
-import { listAccounts, type AccountView } from '@/client'
+import { listAccounts, type AccountsOverview } from '@/client'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,7 +15,7 @@ import {
 // The start page: every account, and the button to add one.
 export default function AccountsPage() {
   // null means "not loaded yet", which is different from an empty list.
-  const [accounts, setAccounts] = useState<AccountView[] | null>(null)
+  const [overview, setOverview] = useState<AccountsOverview | null>(null)
   const [failed, setFailed] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const addButton = useRef<HTMLButtonElement>(null)
@@ -23,7 +23,7 @@ export default function AccountsPage() {
   async function load() {
     const { data } = await listAccounts()
     setFailed(!data)
-    if (data) setAccounts(data)
+    if (data) setOverview(data)
   }
 
   useEffect(() => {
@@ -64,10 +64,10 @@ export default function AccountsPage() {
           Could not load the accounts. Check that MoneyBriz is running, then reload the page.
         </p>
       )}
-      {!failed && accounts === null && <p>Loading…</p>}
-      {accounts?.length === 0 && <p>No accounts yet. Add your first one to start.</p>}
-      {accounts && accounts.length > 0 && (
-        <AccountList accounts={accounts} onSaved={load} onDeleted={accountDeleted} />
+      {!failed && overview === null && <p>Loading…</p>}
+      {overview?.accounts.length === 0 && <p>No accounts yet. Add your first one to start.</p>}
+      {overview && overview.accounts.length > 0 && (
+        <AccountList {...overview} onSaved={load} onDeleted={accountDeleted} />
       )}
     </>
   )

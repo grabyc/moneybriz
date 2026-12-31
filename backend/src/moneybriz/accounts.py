@@ -1,7 +1,7 @@
 """Account rules. No web or database code here, so they can be tested and reused alone."""
 
 import unicodedata
-from collections.abc import Callable, Set
+from collections.abc import Callable, Iterable, Set
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
@@ -79,6 +79,14 @@ def balance_meaning(type: str, cents: int) -> str:
     if type == AccountType.credit_card:
         return "owed" if is_debt(type, cents) else "in your favor"
     return "overdrawn" if is_debt(type, cents) else "available"
+
+
+def net_total(balances: Iterable[tuple[str, int]]) -> int:
+    """What is left after paying every card, from (type, cents) pairs of one currency.
+
+    The result reads like a savings balance: below zero means money owed.
+    """
+    return sum(-cents if type == AccountType.credit_card else cents for type, cents in balances)
 
 
 def parse_date(text: str) -> date:

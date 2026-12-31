@@ -54,7 +54,7 @@ sequenceDiagram
         storage-->>app: The saved account
         app-->>page: 201 with the account
         page->>app: GET /api/accounts
-        app-->>page: The full list, ready to display
+        app-->>page: The full list and its totals, ready to display
         page-->>person: Closes the form and shows the list
     end
 ```

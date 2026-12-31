@@ -1,12 +1,12 @@
 import Balance from './Balance'
 import EditAccount from './EditAccount'
 import { TYPE_NAMES } from './typeNames'
-import type { AccountView } from '@/client'
+import type { AccountView, AccountsOverview, CurrencyTotal } from '@/client'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
-type ListProps = { accounts: AccountView[]; onSaved: () => void; onDeleted: () => void }
+type ListProps = AccountsOverview & { onSaved: () => void; onDeleted: () => void }
 
-// The API already sorts the accounts, so this component only splits them by currency.
+// The API already sorts the accounts and adds them up. This component only splits them by currency.
 export default function AccountList(props: ListProps) {
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -18,9 +18,10 @@ export default function AccountList(props: ListProps) {
 
 type SectionProps = ListProps & { currency: 'ARS' | 'USD' }
 
-function CurrencySection({ currency, accounts, onSaved, onDeleted }: SectionProps) {
+function CurrencySection({ currency, accounts, totals, onSaved, onDeleted }: SectionProps) {
   const own = accounts.filter((account) => account.currency === currency)
   if (own.length === 0) return null
+  const ownTotal = totals.find((total) => total.currency === currency)
 
   return (
     <section aria-labelledby={currency}>
@@ -53,10 +54,28 @@ function CurrencySection({ currency, accounts, onSaved, onDeleted }: SectionProp
                 />
               ))}
             </tbody>
+            {ownTotal && <TotalRow {...ownTotal} />}
           </table>
         </CardContent>
       </Card>
     </section>
+  )
+}
+
+// tfoot is the part of a table for totals. th with scope="row" names the row for screen readers.
+function TotalRow({ total }: CurrencyTotal) {
+  return (
+    <tfoot>
+      <tr className="border-t font-semibold">
+        <th scope="row" colSpan={2} className="py-3 pr-4 text-left font-semibold">
+          Total
+        </th>
+        <td className="py-3 pr-4 text-right">
+          <Balance amount={total.amount} isDebt={total.is_debt} meaning={total.meaning} />
+        </td>
+        <td />
+      </tr>
+    </tfoot>
   )
 }
 

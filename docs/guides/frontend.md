@@ -31,7 +31,7 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 |---|---|
 | `src/App.tsx` | Chooses which page to show from the address |
 | `src/AccountsPage.tsx` | The start page: loads the accounts and opens the form |
-| `src/AccountList.tsx` | The list, with one table per currency |
+| `src/AccountList.tsx` | The list, with one table and total per currency |
 | `src/AccountForm.tsx` | The form for adding and editing |
 | `src/EditAccount.tsx` | The Edit button of a row, and its dialog |
 | `src/AccountPage.tsx` | The page of one account: balances, upcoming and past movements |
@@ -109,9 +109,9 @@ When `key` changes, React throws the old component away and starts a new one. Wi
 ```tsx
 import { useEffect, useRef, useState } from 'react'
 …
-import { listAccounts, type AccountView } from '@/client'
+import { listAccounts, type AccountsOverview } from '@/client'
 ```
-Similar to Python's `from … import …`. `listAccounts` is a generated function that calls the API. `AccountView` is a **type**: it describes what an account looks like, and disappears when the page is built.
+Similar to Python's `from … import …`. `listAccounts` is a generated function that calls the API. `AccountsOverview` is a **type**: it describes what the answer looks like (the accounts and the totals), and disappears when the page is built.
 
 **The component**
 ```tsx
@@ -121,17 +121,17 @@ A component is a function that returns what to show. `export default` lets other
 
 **State**
 ```tsx
-const [accounts, setAccounts] = useState<AccountView[] | null>(null)
+const [overview, setOverview] = useState<AccountsOverview | null>(null)
 ```
-- State is what the component remembers. `accounts` is the current value, and `setAccounts` changes it. Changing it makes React run the function again and update the page.
-- `<AccountView[] | null>` says which values are allowed: a list of accounts, or `null`. Here `null` means "not loaded yet", which is different from an empty list.
+- State is what the component remembers. `overview` is the current value, and `setOverview` changes it. Changing it makes React run the function again and update the page.
+- `<AccountsOverview | null>` says which values are allowed: the API's answer, or `null`. Here `null` means "not loaded yet", which is different from an empty list.
 
 **Loading data**
 ```tsx
 async function load() {
   const { data } = await listAccounts()
   setFailed(!data)
-  if (data) setAccounts(data)
+  if (data) setOverview(data)
 }
 
 useEffect(() => {
@@ -144,21 +144,23 @@ useEffect(() => {
 
 **Showing one thing or another**
 ```tsx
-{accounts?.length === 0 && <p>No accounts yet. Add your first one to start.</p>}
+{overview?.accounts.length === 0 && <p>No accounts yet. Add your first one to start.</p>}
 ```
 - This is **JSX**: HTML-like syntax inside TypeScript. Curly braces hold code.
 - `condition && <p>…</p>` shows the paragraph only when the condition is true.
-- `accounts?.length` is safe when `accounts` is `null`: it gives "nothing" instead of an error.
+- `overview?.accounts` is safe when `overview` is `null`: it gives "nothing" instead of an error.
 
 ### AccountList.tsx: splitting the page into parts
 
 **Props**
 ```tsx
-type ListProps = { accounts: AccountView[]; onSaved: () => void; onDeleted: () => void }
+type ListProps = AccountsOverview & { onSaved: () => void; onDeleted: () => void }
 …
 export default function AccountList(props: ListProps) {
 ```
-Props are a component's inputs, and `type` gives their description a name. `AccountsPage` passes them like HTML attributes: `<AccountList accounts={accounts} … />`.
+Props are a component's inputs, and `type` gives their description a name. `&` joins two descriptions: here, everything in the API's answer plus two more props.
+
+`AccountsPage` passes them like HTML attributes: `<AccountList {...overview} onSaved={load} … />`. The three dots pass every part of `overview` as its own prop, like `**overview` in a Python call.
 
 A prop can be a function. When an account is saved, the row calls `onSaved()`, and `AccountsPage` decides what happens: load the list again. The type `() => void` means "takes nothing, returns nothing".
 
@@ -173,6 +175,19 @@ A prop can be a function. When an account is saved, the row calls `onSaved()`, a
 ))}
 ```
 `map` makes one row per account, like a Python list comprehension. `key` tells React which row is which when the list changes.
+
+**The total row**
+```tsx
+const ownTotal = totals.find((total) => total.currency === currency)
+```
+`find` gives the first item that matches, or `undefined` if there is none. That is why the row is drawn with `ownTotal && …`.
+
+```tsx
+<tfoot>
+  <tr className="border-t font-semibold">
+    <th scope="row" colSpan={2} className="py-3 pr-4 text-left font-semibold">
+```
+`tfoot` is the part of an HTML table for totals. `scope="row"` tells screen readers that "Total" names the row. `colSpan={2}` makes it fill the Nickname and Type columns. The amount comes from the backend: the page never adds money.
 
 **Hidden text**
 ```tsx

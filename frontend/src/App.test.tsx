@@ -7,6 +7,7 @@ import {
   listAccounts,
   updateAccount,
   type AccountView,
+  type CurrencyTotal,
 } from '@/client'
 
 // Replace the generated client with a stand-in, so these tests need no server.
@@ -44,8 +45,15 @@ const visa: AccountView = {
   current_balance: { amount: '-95,00', is_debt: true, meaning: 'owed' },
 }
 
+// Deliberately not the sum of the accounts above: the page must show what the API sends.
+const totals: CurrencyTotal[] = [
+  { currency: 'ARS', total: { amount: '34.000,00', is_debt: false, meaning: 'available' } },
+  { currency: 'USD', total: { amount: '-61,00', is_debt: true, meaning: 'owed' } },
+]
+
 function listReturns(...accounts: AccountView[]) {
-  vi.mocked(listAccounts).mockResolvedValue({ data: accounts } as never)
+  const used = totals.filter((t) => accounts.some((account) => account.currency === t.currency))
+  vi.mocked(listAccounts).mockResolvedValue({ data: { accounts, totals: used } } as never)
 }
 
 function savingFailsWith(error: object) {
@@ -117,6 +125,43 @@ test('shows debt in red with its minus sign and announces the meaning to screen 
   expect(available.className).not.toContain('text-red-700')
   expect(within(debt).getByText('owed').className).toBe('sr-only')
   expect(within(available).getByText('available').className).toBe('sr-only')
+})
+
+test('ends each table with the total the API sends for that currency', async () => {
+  listReturns(bank, visa)
+  render(<App />)
+
+  for (const [currency, amount, meaning] of [
+    ['ARS', '34.000,00', 'available'],
+    ['USD', '-61,00', 'owed'],
+  ]) {
+    const table = await screen.findByRole('region', { name: currency })
+    const last = within(table).getAllByRole('row').at(-1)!
+    expect(within(last).getByRole('rowheader').textContent).toBe('Total')
+    const total = within(last).getByText(amount).parentElement!
+    expect(total.className.includes('text-red-700')).toBe(meaning === 'owed')
+    expect(within(total).getByText(meaning).className).toBe('sr-only')
+  }
+})
+
+test('shows a new total after deleting an account', async () => {
+  listReturns(bank, { ...visa, currency: 'ARS' })
+  vi.mocked(deleteAccount).mockResolvedValue({} as never)
+  render(<App />)
+  expect(await screen.findByText('34.000,00')).toBeTruthy()
+
+  vi.mocked(listAccounts).mockResolvedValue({
+    data: {
+      accounts: [bank],
+      totals: [{ currency: 'ARS', total: { ...totals[0].total, amount: '120.000,01' } }],
+    },
+  } as never)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Visa USD' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
+  expect(await screen.findByText('120.000,01')).toBeTruthy()
+  expect(screen.queryByText('34.000,00')).toBeNull()
 })
 
 test('starts the form with today and nothing preselected', async () => {

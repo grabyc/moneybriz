@@ -98,6 +98,22 @@ export type AccountView = {
 };
 
 /**
+ * AccountsOverview
+ *
+ * Every account, and one total for each currency in use.
+ */
+export type AccountsOverview = {
+    /**
+     * Accounts
+     */
+    accounts: Array<AccountView>;
+    /**
+     * Totals
+     */
+    totals: Array<CurrencyTotal>;
+};
+
+/**
  * BalanceView
  *
  * A balance, ready to display.
@@ -135,6 +151,16 @@ export type Categories = {
  * Currency
  */
 export type Currency = 'ARS' | 'USD';
+
+/**
+ * CurrencyTotal
+ *
+ * What is left in one currency after paying every card, ready to display.
+ */
+export type CurrencyTotal = {
+    currency: Currency;
+    total: BalanceView;
+};
 
 /**
  * Direction
@@ -306,11 +332,9 @@ export type ListAccountsData = {
 
 export type ListAccountsResponses = {
     /**
-     * Response Listaccounts
-     *
      * Successful Response
      */
-    200: Array<AccountView>;
+    200: AccountsOverview;
 };
 
 export type ListAccountsResponse = ListAccountsResponses[keyof ListAccountsResponses];

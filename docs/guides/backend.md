@@ -33,7 +33,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | File | Purpose | Knows about |
 |---|---|---|
 | `money.py` | Turns `150.000,50` into cents and back | Nothing else |
-| `accounts.py` | The account rules: what is valid, what counts as debt | `money.py` |
+| `accounts.py` | The account rules: what is valid, what counts as debt, the total of several accounts | `money.py` |
 | `movements.py` | The movement rules: categories, what is valid, what is upcoming, the current balance | `accounts.py`, `money.py` |
 | `storage.py` | Saves and loads accounts and movements | `accounts.py`, `movements.py` |
 | `app.py` | The API: receives requests and sends answers | All of the above |
@@ -51,6 +51,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_accounts.py` | The examples and edge cases of spec 001, through the API |
 | `test_edit_accounts.py` | The examples and edge cases of spec 001a: editing and deleting |
 | `test_movements.py` | The examples and edge cases of spec 002a, through the API |
+| `test_totals.py` | The examples of spec 002c, and the total after each kind of change |
 | `test_backup.py`, `test_restore.py` | The examples and edge cases of spec 001b |
 | `test_app.py` | The test message, and serving the built page |
 | `test_main.py` | The app listens on this computer only |
@@ -150,7 +151,7 @@ Editing follows the same steps with the same rules, with two differences: an acc
 
 | Method and address | Action |
 |---|---|
-| `GET /api/accounts` | List the accounts |
+| `GET /api/accounts` | List the accounts, with one total per currency |
 | `POST /api/accounts` | Create one |
 | `PUT /api/accounts/3` | Replace the details of account 3 |
 | `DELETE /api/accounts/3` | Delete account 3 |
@@ -176,6 +177,15 @@ This is `current_balance` in `movements.py`, the most important calculation so f
 - **Every stored amount is positive.** `raises` says which direction increases this kind of balance: spending increases a card debt, and income increases savings.
 - **Upcoming movements are skipped.** When their date arrives they are no longer skipped, so nothing has to run at midnight.
 - **Nothing is stored,** so editing or deleting a movement can't leave an old balance behind.
+
+### The total per currency
+
+```python
+return sum(-cents if type == AccountType.credit_card else cents for type, cents in balances)
+```
+This is `net_total` in `accounts.py`. A card's balance is money owed, so it is subtracted. A card in your favor has a negative balance, and subtracting it adds the money back.
+
+`net_total` doesn't know about currencies. `accounts_overview` in `app.py` first puts the balances in one group per currency and then calls it once per group, so ARS and USD never meet.
 
 ### Check and save without interruptions
 

@@ -47,7 +47,7 @@ class App:
         return self.client.delete(f"/api/accounts/{self.ids[nickname]}")
 
     def listed(self) -> list[dict]:
-        return self.client.get("/api/accounts").json()
+        return self.client.get("/api/accounts").json()["accounts"]
 
     def stored(self) -> list[tuple]:
         return [

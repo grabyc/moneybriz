@@ -30,7 +30,7 @@ These guides describe the repo as it is after slice 2a, when accounts, income an
 **When you open the page:**
 1. The browser asks for `/`. FastAPI sends `index.html` from `dist/`.
 2. The page loads its JavaScript, and React draws `Loading…`.
-3. The page asks for `/api/accounts`. FastAPI reads the data file and answers with the accounts, already sorted and formatted.
+3. The page asks for `/api/accounts`. FastAPI reads the data file and answers with the accounts and one total per currency, already sorted and formatted.
 4. React replaces `Loading…` with the list.
 
 **When you save an account:** the page sends what you typed. FastAPI checks it, then either saves it or answers with one message per wrong field. Editing works the same way.
@@ -67,9 +67,9 @@ In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and c
 
 | Check | Result | Why |
 |---|---|---|
-| pytest | 17 fail | They expect the exact format |
+| pytest | 34 fail | They expect the exact format |
 | Vitest | Passes | It uses a fake API with its own amounts |
-| Playwright | Both tests fail | The first gets `-80 000,00` from the real API |
+| Playwright | All 3 tests fail | The first gets `-80 000,00` from the real API |
 
 </details>
 
@@ -88,9 +88,9 @@ scripts/generate-client.sh
 
 The build stops. The first error is:
 ```
-src/AccountList.tsx(67,25): error TS2551: Property 'is_debt' does not exist on type 'AccountView'. Did you mean 'in_debt'?
+src/AccountList.tsx(74,56): error TS2551: Property 'is_debt' does not exist on type 'BalanceView'. Did you mean 'in_debt'?
 ```
-TypeScript found the exact line that would have shown debt in black, without opening the page. This is why the client is generated.
+TypeScript found the exact line that would have shown a negative total in black, without opening the page. This is why the client is generated.
 
 Vitest **still passes**, because its fake API returns the old field. A passing test with a fake does not prove that the real parts fit together. The build and Playwright cover that.
 

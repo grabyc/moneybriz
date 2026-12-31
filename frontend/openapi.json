@@ -33,11 +33,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AccountView"
-                  },
-                  "type": "array",
-                  "title": "Response Listaccounts"
+                  "$ref": "#/components/schemas/AccountsOverview"
                 }
               }
             }
@@ -566,6 +562,31 @@
         "title": "AccountView",
         "description": "An account, ready to display."
       },
+      "AccountsOverview": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountView"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyTotal"
+            },
+            "type": "array",
+            "title": "Totals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accounts",
+          "totals"
+        ],
+        "title": "AccountsOverview",
+        "description": "Every account, and one total for each currency in use."
+      },
       "BalanceView": {
         "properties": {
           "amount": {
@@ -621,6 +642,23 @@
           "USD"
         ],
         "title": "Currency"
+      },
+      "CurrencyTotal": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "total": {
+            "$ref": "#/components/schemas/BalanceView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "total"
+        ],
+        "title": "CurrencyTotal",
+        "description": "What is left in one currency after paying every card, ready to display."
       },
       "Direction": {
         "type": "string",

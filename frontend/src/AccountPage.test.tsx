@@ -74,7 +74,9 @@ function open(address: string) {
 
 beforeEach(() => {
   pageReturns(full)
-  vi.mocked(listAccounts).mockResolvedValue({ data: [visa] } as never)
+  vi.mocked(listAccounts).mockResolvedValue({
+    data: { accounts: [visa], totals: [{ currency: 'ARS', total: visa.current_balance }] },
+  } as never)
   vi.mocked(getMovementOptions).mockResolvedValue({
     data: {
       categories: { money_out: ['Groceries', 'Clothing'], money_in: ['Salary', 'Refund'] },

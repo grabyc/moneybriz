@@ -97,6 +97,7 @@ Each decision is recorded with its reason and the alternatives. These shape the 
 | Calculate the current balance, never store it | [A10](../decisions/002a-movements.md#a10) |
 | Check and save with the data reserved | [A11](../decisions/002a-movements.md#a11) |
 | The page is chosen from the end of the address | [A13](../decisions/002a-movements.md#a13) |
+| The list and its totals travel in one answer | [A14](../decisions/002c-totals.md#a14) |
 | Listen on 127.0.0.1 only, and test it | [S1](../decisions/000-setup.md#s1) |
 | A deleted account's number is never reused | [S8](../decisions/001a-edit-accounts.md#s8) |
 | Copies stay on the same disk | [S9](../decisions/001b-backup.md#s9) |
