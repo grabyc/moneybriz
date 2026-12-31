@@ -17,6 +17,7 @@ from moneybriz.accounts import (
     balance_meaning,
     display_balance,
     is_debt,
+    net_total,
     read_account,
     sort_key,
 )
@@ -97,6 +98,20 @@ class AccountView(BaseModel):
     movement_count: int  # Upcoming ones too. Above zero, type and currency can't change.
 
 
+class CurrencyTotal(BaseModel):
+    """What is left in one currency after paying every card, ready to display."""
+
+    currency: Currency
+    total: BalanceView
+
+
+class AccountsOverview(BaseModel):
+    """Every account, and one total for each currency in use."""
+
+    accounts: list[AccountView]
+    totals: list[CurrencyTotal]
+
+
 class MovementView(BaseModel):
     """A movement, ready to display and to fill in the edit form."""
 
@@ -129,6 +144,20 @@ class MovementOptions(BaseModel):
     payees: list[str]
 
 
+def balance_view(type: str, cents: int) -> BalanceView:
+    return BalanceView(
+        amount=display_balance(type, cents),
+        is_debt=is_debt(type, cents),
+        meaning=balance_meaning(type, cents),
+    )
+
+
+def total_view(cents: int) -> BalanceView:
+    """A total reads like a savings balance, but below zero it is owed, not overdrawn."""
+    total = balance_view(AccountType.savings, cents)
+    return total.model_copy(update={"meaning": "owed"}) if total.is_debt else total
+
+
 def view(account: Account, movements: list[Movement], today: date) -> AccountView:
     cents = account.opening_balance_cents
     current = current_balance(account.type, cents, movements, today)
@@ -142,12 +171,34 @@ def view(account: Account, movements: list[Movement], today: date) -> AccountVie
         is_debt=is_debt(account.type, cents),
         balance_meaning=balance_meaning(account.type, cents),
         opening_date=account.opening_date.strftime(DATE_FORMAT),
-        current_balance=BalanceView(
-            amount=display_balance(account.type, current),
-            is_debt=is_debt(account.type, current),
-            meaning=balance_meaning(account.type, current),
-        ),
+        current_balance=balance_view(account.type, current),
         movement_count=len(movements),
+    )
+
+
+def accounts_overview(
+    accounts: list[Account], movements: list[Movement], today: date
+) -> AccountsOverview:
+    by_account = defaultdict(list)
+    for movement in movements:
+        by_account[movement.account_id].append(movement)
+
+    balances = defaultdict(list)
+    for account in accounts:
+        cents = current_balance(
+            account.type, account.opening_balance_cents, by_account[account.id], today
+        )
+        balances[account.currency].append((account.type, cents))
+
+    return AccountsOverview(
+        accounts=[
+            view(account, by_account[account.id], today)
+            for account in sorted(accounts, key=lambda a: (a.currency, sort_key(a.nickname)))
+        ],
+        totals=[
+            CurrencyTotal(currency=currency, total=total_view(net_total(balances[currency])))
+            for currency in sorted(balances)
+        ],
     )
 
 
@@ -201,12 +252,8 @@ def create_app(
         return Message(text="MoneyBriz API is running")
 
     @app.get("/api/accounts", operation_id="listAccounts")
-    def list_accounts() -> list[AccountView]:
-        accounts = sorted(store.all(), key=lambda a: (a.currency, sort_key(a.nickname)))
-        movements = defaultdict(list)
-        for movement in store.movements():
-            movements[movement.account_id].append(movement)
-        return [view(account, movements[account.id], today()) for account in accounts]
+    def list_accounts() -> AccountsOverview:
+        return accounts_overview(store.all(), store.movements(), today())
 
     @app.post(
         "/api/accounts",

@@ -84,7 +84,7 @@ class App:
         self.ids = {account["nickname"]: account["id"] for account in self.listed()}
 
     def listed(self) -> list[dict]:
-        return self.client.get("/api/accounts").json()
+        return self.client.get("/api/accounts").json()["accounts"]
 
     def account(self, nickname: str) -> dict:
         [account] = [a for a in self.listed() if a["nickname"] == nickname]

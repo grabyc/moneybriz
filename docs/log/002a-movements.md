@@ -1,6 +1,6 @@
 # Slice 2a: Income and spending
 
-**Spec:** specs/002a-movements.md | **PRs:** backend #13, merged 2026-12-31; page [to add] | **Result:** 5 of 5 acceptance checks pass
+**Spec:** specs/002a-movements.md | **PRs:** backend #13, merged 2026-12-31; page #14, merged 2026-12-31 | **Result:** 5 of 5 acceptance checks pass
 
 ## Outcome
 Income and spending can be recorded, edited and deleted. Each account has its own page with

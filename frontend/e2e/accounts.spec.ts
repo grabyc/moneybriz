@@ -58,7 +58,8 @@ test('creates an account with the keyboard and keeps it after a reload', async (
   await expect(page.getByRole('dialog')).toBeHidden()
 
   const response = await request.get('/api/accounts')
-  const [account] = await response.json()
+  const { accounts } = await response.json()
+  const [account] = accounts
   expect(account).toMatchObject({
     nickname: 'Visa ARS',
     type: 'credit_card',

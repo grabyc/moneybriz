@@ -89,7 +89,7 @@ flowchart TB
 
     subgraph accounts["Accounts"]
         accountsPage["<b>AccountsPage</b><br>Loads the accounts"]
-        list["<b>AccountList</b><br>One table per currency"]
+        list["<b>AccountList</b><br>One table and total per currency"]
         edit["<b>EditAccount</b><br>Edit dialog of a row"]
         form["<b>AccountForm</b><br>Adds or edits"]
     end
@@ -128,7 +128,7 @@ flowchart TB
   - The generated `client/`. The two pages use it to load, the two forms to save, and the two edit dialogs to delete.
   - Small shared pieces: `Balance`, `Choice`, `FieldError` and `typeNames.ts`.
   - The buttons, dialogs and fields in `components/ui/`, which came from shadcn/ui.
-- **State:** `AccountsPage` holds the list, and `AccountPage` holds one account with its movements. After any change they ask the API again, so the page never guesses what was saved.
+- **State:** `AccountsPage` holds the list with its totals, and `AccountPage` holds one account with its movements. After any change they ask the API again, so the page never guesses what was saved.
 - **The one calculation here:** `DateField` reads the typed date to open the calendar in the right month. The backend still decides whether the date is valid.
 
 The [frontend guide](../guides/frontend.md#3-reading-the-pages-code) explains the code.
@@ -137,7 +137,7 @@ The [frontend guide](../guides/frontend.md#3-reading-the-pages-code) explains th
 
 | Request | Does | Answers |
 |---|---|---|
-| `GET /api/accounts` | Lists the accounts, sorted and ready to display | 200 |
+| `GET /api/accounts` | Lists the accounts, sorted, with one total per currency, all ready to display | 200 |
 | `POST /api/accounts` | Adds an account | 201, or 400 with one message per wrong field |
 | `GET /api/accounts/{account_id}` | Gives one account with its upcoming and past movements, in order | 200, or 404 |
 | `PUT /api/accounts/{account_id}` | Changes an account | 200, 400, or 404 if it no longer exists |
