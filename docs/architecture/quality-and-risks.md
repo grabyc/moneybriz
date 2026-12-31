@@ -58,7 +58,7 @@ Each goal as a situation that can be checked.
 |---|---|---|---|
 | Correct | Someone types `150.000,50` | Saved as exactly 15000050 cents, and shown the same way | `test_money.py` |
 | Correct | Someone types `0.500`, which could mean two things | Refused with an explanation, never guessed | `test_money.py` |
-| Correct | The calculated balance is compared with a bank statement | Exact match on 2 accounts (a target from the brief) | Not possible until movements can be added on the page |
+| Correct | The calculated balance is compared with a bank statement | Exact match on 2 accounts (a target from the brief) | By the owner, by hand. Not done yet |
 | Private | Another device tries to connect | No answer | `test_main.py` |
 | Recoverable | The data file is damaged | The app doesn't start, and a copy can be restored | `test_backup.py`, `test_restore.py` |
 | Recoverable | A new version opens data saved before movements existed | Nothing is lost, and movements start empty | `test_movements.py` |

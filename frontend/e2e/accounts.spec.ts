@@ -66,6 +66,7 @@ test('creates an account with the keyboard and keeps it after a reload', async (
     opening_balance: '-80.000,00',
     is_debt: true,
     opening_date: '04/11/2026',
+    current_balance: { amount: '-80.000,00', is_debt: true },
   })
 
   // The real page shows what the real API returned, also after a reload.
@@ -73,7 +74,6 @@ test('creates an account with the keyboard and keeps it after a reload', async (
     if (reload) await page.reload()
     const row = page.getByRole('region', { name: 'ARS' }).getByRole('row', { name: 'Visa ARS' })
     await expect(row).toContainText('Credit card')
-    await expect(row).toContainText(account.opening_balance)
-    await expect(row).toContainText(account.opening_date)
+    await expect(row).toContainText(account.current_balance.amount)
   }
 })

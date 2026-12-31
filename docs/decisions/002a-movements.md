@@ -4,7 +4,7 @@
 
 Same format as `docs/decisions/000-setup.md`, which explains the fields. The spec's own
 decision table (D1 to D13) records what was decided. This file adds the reasons and
-alternatives for the ones worth reusing. It covers the backend; the page will add its own.
+alternatives for the ones worth reusing.
 
 ## Summary
 | ID | Decision | Source | Importance |
@@ -12,8 +12,11 @@ alternatives for the ones worth reusing. It covers the backend; the page will ad
 | [A10](#a10) | Calculate the current balance, never store it | Claude | High |
 | [A11](#a11) | Check and save with the data reserved | Claude | Medium |
 | [A12](#a12) | Positive amounts plus a direction | Claude | Medium |
+| [A13](#a13) | The page is chosen from the end of the address | Claude | Medium |
+| [F9](#f9) | Money out and Money in as two columns | Claude | Medium |
 | [P1](#p1) | Two pull requests for one slice | Claude, approved by the owner | High |
 | [T11](#t11) | Break each protection to prove its test works | Claude (build) | High |
+| [T12](#t12) | Look at the page with the longest values | Claude (build) | High |
 
 ## Architectural decisions
 
@@ -40,6 +43,23 @@ alternatives for the ones worth reusing. It covers the backend; the page will ad
 - **Alternatives:** a signed amount, whose meaning would be the opposite on a card.
 - **AI SDLC importance: Medium.** Sign mistakes look plausible, so the fewer places decide a sign, the better.
 
+### A13
+**The page is chosen from the end of the address**
+- **What:** `#/accounts/3` shows account 3. A few lines in `App.tsx` read it.
+- **Why:** Back, reload and bookmarks work, without a new package or any change in the backend.
+- **Alternatives:** a router package, which does much more than two pages need; keeping the open account only in memory, which breaks Back and reload.
+- **Trade-off:** with many kinds of pages, a router would become the simpler choice.
+- **AI SDLC importance: Medium.** Agents tend to add a package by habit. The rule to ask first makes the small solution visible.
+
+## Functional decisions
+
+### F9
+**Money out and Money in as two columns**
+- **What:** each amount appears in the column for its direction, without a sign or colour.
+- **Why:** in this app, a minus sign and red mean money owed. Using them for spending too would give them two meanings.
+- **Alternatives:** one column with signs; one column with arrows or words.
+- **AI SDLC importance: Medium.** The spec didn't say how to show the direction. An older rule of the owner decided it, and the agent said so before building.
+
 ## Process decisions
 
 ### P1
@@ -54,10 +74,17 @@ alternatives for the ones worth reusing. It covers the backend; the page will ad
 
 ### T11
 **Break each protection to prove its test works**
-- **What:** in a copy of the code, 12 lines were broken one at a time, such as the check of the opening date. A test failed each time.
+- **What:** in a copy of the code, 12 lines were broken one at a time, such as the check of the opening date. A test failed each time. The same was done with 9 lines of the page.
 - **Why:** a passing test doesn't show that it would notice the mistake.
 - **Alternatives:** trust that the tests failed before the code existed.
 - **AI SDLC importance: High.** When an agent writes both the code and its tests, this checks the tests.
+
+### T12
+**Look at the page with the longest values**
+- **What:** pictures in a normal and a narrow window, with the longest payee, note and amount.
+- **Why:** they showed a cut-off hint and a table wider than it needed to be. All the tests passed.
+- **Alternatives:** trust the tests, which don't see the layout.
+- **AI SDLC importance: High.** An agent can look at pictures too. Ask it to.
 
 ## New reusable rules
 1. Don't store what can be calculated, until it is measured to be too slow. ([A10](#a10))

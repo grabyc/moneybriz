@@ -23,11 +23,11 @@ function toDate(text: string) {
   return date.getMonth() === month - 1 ? date : undefined
 }
 
-type Props = ComponentProps<typeof Input> & { initial?: string }
+type Props = ComponentProps<typeof Input> & { initial?: string; yearsAhead?: number }
 
 // Takes the same props as Input, and adds a button that opens a calendar. Starts with today, unless
-// it gets an initial date.
-export default function DateField({ initial, ...props }: Props) {
+// it gets an initial date. The calendar ends this year, or yearsAhead years later.
+export default function DateField({ initial, yearsAhead = 0, ...props }: Props) {
   const [text, setText] = useState(() => initial ?? toText(new Date()))
   const [open, setOpen] = useState(false)
   const date = toDate(text)
@@ -71,6 +71,7 @@ export default function DateField({ initial, ...props }: Props) {
             weekStartsOn={0} // Sunday
             selected={date}
             defaultMonth={date}
+            endMonth={new Date(new Date().getFullYear() + yearsAhead, 11)}
             onSelect={pick}
           />
         </PopoverContent>

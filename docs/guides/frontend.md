@@ -29,15 +29,24 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 **Files you will read and change often**
 | File | Purpose |
 |---|---|
-| `src/App.tsx` | The page: loads the accounts and opens the form |
+| `src/App.tsx` | Chooses which page to show from the address |
+| `src/AccountsPage.tsx` | The start page: loads the accounts and opens the form |
 | `src/AccountList.tsx` | The list, with one table per currency |
 | `src/AccountForm.tsx` | The form for adding and editing |
 | `src/EditAccount.tsx` | The Edit button of a row, and its dialog |
-| `src/DeleteAccount.tsx` | The delete button, and the question it asks |
-| `src/DateField.tsx` | The date field and its calendar, used by the form |
-| `src/App.test.tsx` | Tests for the page, the list and the form |
+| `src/AccountPage.tsx` | The page of one account: balances, upcoming and past movements |
+| `src/MovementList.tsx` | A table of movements, used for both |
+| `src/MovementForm.tsx` | The form for adding and editing a movement |
+| `src/EditMovement.tsx` | The Edit button of a movement, and its dialog |
+| `src/DeleteQuestion.tsx` | The delete button, and the question it asks. For accounts and movements |
+| `src/DateField.tsx` | The date field and its calendar, used by both forms |
+| `src/Balance.tsx`, `src/Choice.tsx`, `src/FieldError.tsx` | Small shared parts: an amount with its colour, one option of a group, the message under a field |
+| `src/typeNames.ts` | How each account type is shown |
+| `src/App.test.tsx` | Tests for the start page, the list and the account form |
+| `src/AccountPage.test.tsx` | Tests for the account page and the movement form |
 | `e2e/accounts.spec.ts` | Test for the whole app: adding an account |
 | `e2e/edit-accounts.spec.ts` | The same for editing and deleting |
+| `e2e/movements.spec.ts` | The same for movements, and for reload and Back |
 
 **Files you will rarely touch**
 | File | Purpose |
@@ -70,9 +79,31 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 
 ## 3. Reading the page's code
 
-Read the six files in this order. The excerpts are shortened with `…`.
+Read the files in this order. The excerpts are shortened with `…`.
 
-### App.tsx: the page
+### App.tsx: which page to show
+
+```tsx
+const [address, setAddress] = useState(window.location.hash)
+…
+const id = address.match(/^#\/accounts\/(\d+)$/)?.[1]
+```
+`window.location.hash` is the end of the address, from `#`. For `#/accounts/3`, `id` is `"3"`. For anything else it is `undefined`, and the start page is shown. `?.[1]` takes the part in parentheses, if there was a match.
+
+**Listening, and stopping**
+```tsx
+window.addEventListener('hashchange', addressChanged)
+return () => window.removeEventListener('hashchange', addressChanged)
+```
+Links and the Back button change the address without loading the page again, so `App` listens for the change. The function an effect **returns** is its clean-up: React runs it when the component goes away.
+
+**A key that starts again**
+```tsx
+{id ? <AccountPage key={id} id={Number(id)} /> : <AccountsPage />}
+```
+When `key` changes, React throws the old component away and starts a new one. Without it, moving from one account to another could show the first one's data for a moment.
+
+### AccountsPage.tsx: the start page
 
 **Imports**
 ```tsx
@@ -84,7 +115,7 @@ Similar to Python's `from … import …`. `listAccounts` is a generated functio
 
 **The component**
 ```tsx
-export default function App() {
+export default function AccountsPage() {
 ```
 A component is a function that returns what to show. `export default` lets other files import it.
 
@@ -127,9 +158,9 @@ type ListProps = { accounts: AccountView[]; onSaved: () => void; onDeleted: () =
 …
 export default function AccountList(props: ListProps) {
 ```
-Props are a component's inputs, and `type` gives their description a name. `App` passes them like HTML attributes: `<AccountList accounts={accounts} … />`.
+Props are a component's inputs, and `type` gives their description a name. `AccountsPage` passes them like HTML attributes: `<AccountList accounts={accounts} … />`.
 
-A prop can be a function. When an account is saved, the row calls `onSaved()`, and `App` decides what happens: load the list again. The type `() => void` means "takes nothing, returns nothing".
+A prop can be a function. When an account is saved, the row calls `onSaved()`, and `AccountsPage` decides what happens: load the list again. The type `() => void` means "takes nothing, returns nothing".
 
 **Drawing a list**
 ```tsx
@@ -145,9 +176,9 @@ A prop can be a function. When an account is saved, the row calls `onSaved()`, a
 
 **Hidden text**
 ```tsx
-<span className="sr-only">{account.balance_meaning}</span>
+<span className="sr-only">{meaning}</span>
 ```
-Not visible, but screen readers announce it: "-80.000,00 owed".
+From `Balance.tsx`, which both pages use for amounts. Not visible, but screen readers announce it: "-80.000,00 owed".
 
 ### AccountForm.tsx: sending what the user typed
 
@@ -190,19 +221,23 @@ useEffect(() => {
 ```
 `[errors]` means "run again each time `errors` changes".
 
+**Fields that can't change**
+
+When an account has movements, `LockedFields` shows its type and currency as text. `<input type="hidden">` still sends them, so the backend always receives the whole form, and still checks it.
+
 **Notice what is missing:** the form has no rules about amounts, dates or nicknames. It only shows the messages the backend sends.
 
 ### DateField.tsx: a text field with a calendar
 
 **Passing everything along**
 ```tsx
-type Props = ComponentProps<typeof Input> & { initial?: string }
+type Props = ComponentProps<typeof Input> & { initial?: string; yearsAhead?: number }
 …
-export default function DateField({ initial, ...props }: Props) {
+export default function DateField({ initial, yearsAhead = 0, ...props }: Props) {
   …
   <Input {...props} … />
 ```
-`ComponentProps<typeof Input>` means "the same props that `Input` takes", and `&` adds one more. `{ initial, ...props }` takes `initial` out and keeps the rest together. `{...props}` passes them all on, like `**kwargs` in Python.
+`ComponentProps<typeof Input>` means "the same props that `Input` takes", and `&` adds two more. `{ initial, yearsAhead = 0, ...props }` takes those two out and keeps the rest together. `= 0` is the value when nothing is given. `{...props}` passes them all on, like `**kwargs` in Python.
 
 **A controlled input**
 ```tsx
@@ -227,7 +262,7 @@ This runs each time the text changes, so the calendar always matches the field. 
 ```
 `open` says if the calendar is visible. `Popover` calls `setOpen` when you click the button, click outside or press Esc. `pick` also closes it.
 
-### EditAccount.tsx and DeleteAccount.tsx: a dialog per row
+### EditAccount.tsx and DeleteQuestion.tsx: a dialog per row
 
 **Each row has its own state**
 
@@ -242,6 +277,40 @@ A ref can also hold a value. Unlike state, changing it does not redraw the page.
 **A question before deleting**
 
 `AlertDialog` is a dialog for decisions. It puts the focus on Cancel, and clicking outside does not close it.
+
+**A prop that does the work**
+```tsx
+remove={() => deleteAccount({ path: { account_id: account.id } })}
+```
+`DeleteQuestion` asks and shows errors, but doesn't know what it deletes. It calls `remove`, a function it receives. Movements pass a different one, so there is only one question to test and review.
+
+### AccountPage.tsx: two answers at once
+
+```tsx
+const [account, choices] = await Promise.all([
+  getAccount({ path: { account_id: id } }),
+  getMovementOptions(),
+])
+```
+`Promise.all` sends both requests together and waits for both answers. The form gets its categories this way, so it can never open without them.
+
+### MovementForm.tsx: one field that depends on another
+
+It works like `AccountForm`, with one difference: the categories depend on the direction.
+
+```tsx
+function chooseDirection(chosen: 'money_out' | 'money_in') {
+  setDirection(chosen)
+  setCategory('')
+}
+```
+The category is a **controlled** field, like the date, because two things change it: the person, and choosing another direction. The categories themselves come from the backend.
+
+**Suggestions without extra code**
+```tsx
+<datalist id="payees">
+```
+The browser shows these while you type in the field that has `list="payees"`. Any other text is accepted too.
 
 ## 4. How to review a frontend change
 

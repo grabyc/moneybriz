@@ -1,6 +1,6 @@
 # Architecture: overview
 
-How MoneyBriz is designed, and why. It describes the app during slice 2a: accounts can be added, edited and deleted, the data has backups, and the backend can record movements. The page can't show or add movements yet.
+How MoneyBriz is designed, and why. It describes the app as it is after slice 2a: accounts and their income and spending can be recorded, edited and deleted, balances are calculated, and the data has backups.
 
 | You want to know | Read |
 |---|---|
@@ -62,7 +62,7 @@ flowchart LR
     app["<b>MoneyBriz</b><br>Accounts and balances per currency"]
     banks["<b>Banks and online services</b>"]
 
-    household -->|"adds, edits and views accounts"| app
+    household -->|"records accounts, income and spending"| app
     owner -->|"runs start.sh and restore.sh"| app
     app -.-x|"no connection, by design"| banks
 ```
@@ -96,6 +96,7 @@ Each decision is recorded with its reason and the alternatives. These shape the 
 | A lock on the data, not a check of the port | [A9](../decisions/001b-backup.md#a9) |
 | Calculate the current balance, never store it | [A10](../decisions/002a-movements.md#a10) |
 | Check and save with the data reserved | [A11](../decisions/002a-movements.md#a11) |
+| The page is chosen from the end of the address | [A13](../decisions/002a-movements.md#a13) |
 | Listen on 127.0.0.1 only, and test it | [S1](../decisions/000-setup.md#s1) |
 | A deleted account's number is never reused | [S8](../decisions/001a-edit-accounts.md#s8) |
 | Copies stay on the same disk | [S9](../decisions/001b-backup.md#s9) |
@@ -106,7 +107,7 @@ All of them are in [`docs/decisions/`](../decisions/).
 ## 6. Planned
 None of this exists yet, so the other pages don't describe it. The [brief](../product-brief-moneybriz.md#6-version-1-scope) has the details.
 
-- Income and spending on the page (the rest of slice 2a), and transfers (slice 2b)
+- Transfers and card payments (slice 2b)
 - Importing movements from a file (slice 3)
 - Payee rules (slice 4)
 - Spending by category, and balances per currency (slice 5)
