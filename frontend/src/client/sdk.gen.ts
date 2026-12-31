@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateMovementData, CreateMovementErrors, CreateMovementResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteMovementData, DeleteMovementErrors, DeleteMovementResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetMessageData, GetMessageResponses, GetMovementOptionsData, GetMovementOptionsResponses, ListAccountsData, ListAccountsResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateMovementData, UpdateMovementErrors, UpdateMovementResponses } from './types.gen';
+import type { CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateMovementData, CreateMovementErrors, CreateMovementResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteMovementData, DeleteMovementErrors, DeleteMovementResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetMessageData, GetMessageResponses, GetMovementOptionsData, GetMovementOptionsResponses, ListAccountsData, ListAccountsResponses, SetReconciledData, SetReconciledErrors, SetReconciledResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateMovementData, UpdateMovementErrors, UpdateMovementResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -89,6 +89,18 @@ export const deleteMovement = <ThrowOnError extends boolean = false>(options: Op
  */
 export const updateMovement = <ThrowOnError extends boolean = false>(options: Options<UpdateMovementData, ThrowOnError>): RequestResult<UpdateMovementResponses, UpdateMovementErrors, ThrowOnError> => (options.client ?? client).put<UpdateMovementResponses, UpdateMovementErrors, ThrowOnError>({
     url: '/api/movements/{movement_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set Reconciled
+ */
+export const setReconciled = <ThrowOnError extends boolean = false>(options: Options<SetReconciledData, ThrowOnError>): RequestResult<SetReconciledResponses, SetReconciledErrors, ThrowOnError> => (options.client ?? client).put<SetReconciledResponses, SetReconciledErrors, ThrowOnError>({
+    url: '/api/movements/{movement_id}/reconciled',
     ...options,
     headers: {
         'Content-Type': 'application/json',

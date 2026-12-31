@@ -53,6 +53,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_movements.py` | The examples and edge cases of spec 002a, through the API |
 | `test_totals.py` | The examples of spec 002c, and the total after each kind of change |
 | `test_running_balance.py` | The examples of spec 002d |
+| `test_reconciled.py` | The examples and edge cases of spec 002e, including older data files |
 | `test_backup.py`, `test_restore.py` | The examples and edge cases of spec 001b |
 | `test_app.py` | The test message, and serving the built page |
 | `test_main.py` | The app listens on this computer only |
@@ -218,6 +219,26 @@ The rule needs the account's opening date, which another tab could be changing a
 
 If the check fails, nothing is saved. `storage.py` still knows no rules, and `movements.py` still knows nothing about the database.
 
+### Reconciled movements
+
+```python
+for field, saved in confirmed.items():
+    if field in values and values[field] != saved:
+        errors[field] = UNTICK_FIRST
+```
+This is in `read_movement`, in `movements.py`. `confirmed` holds the saved direction, date and amount. It compares values, not text, so typing `20000,50` instead of `20.000,50` is not a change.
+
+`storage.py` gives the saved movement to the check only if it is reconciled, with the data reserved. So a form opened before the mark, in another tab, is refused too.
+
+### Updating an older data file
+
+```python
+connection.exec_driver_sql("BEGIN IMMEDIATE")
+columns = connection.exec_driver_sql("PRAGMA table_info(movement)").all()
+if "reconciled" not in [column.name for column in columns]:
+```
+`_update_old_tables` in `storage.py` runs at every start. It asks SQLite which columns the table has, and adds `reconciled` only if it is missing. Everything between `BEGIN` and `commit` happens completely or not at all.
+
 ### The database's own protection
 
 ```python
@@ -230,6 +251,7 @@ A **foreign key** says that this number must belong to a real account, so the da
 | `GET /api/accounts/3` | Account 3 with its movements |
 | `POST /api/accounts/3/movements` | Add a movement to account 3 |
 | `PUT /api/movements/7` | Replace the details of movement 7 |
+| `PUT /api/movements/7/reconciled` | Mark movement 7 as reconciled, or remove the mark |
 | `DELETE /api/movements/7` | Delete movement 7 |
 | `GET /api/movement-options` | The categories, and the payees used before |
 

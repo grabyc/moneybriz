@@ -49,4 +49,4 @@ none
 
 ## Open items
 - The list of backup copies still says only how many accounts each one has.
-- A change to an existing table still needs its own decision about old data.
+- A change to an existing table still needs its own decision about old data. Done in slice 2e.

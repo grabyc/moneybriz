@@ -38,6 +38,7 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 | `src/MovementList.tsx` | A table of movements with the balance after each one, used for both |
 | `src/MovementForm.tsx` | The form for adding and editing a movement |
 | `src/EditMovement.tsx` | The Edit button of a movement, and its dialog |
+| `src/ReconciledBox.tsx` | The checkbox that marks a movement as reconciled |
 | `src/DeleteQuestion.tsx` | The delete button, and the question it asks. For accounts and movements |
 | `src/DateField.tsx` | The date field and its calendar, used by both forms |
 | `src/Balance.tsx`, `src/Choice.tsx`, `src/FieldError.tsx` | Small shared parts: an amount with its colour, one option of a group, the message under a field |
@@ -326,6 +327,24 @@ The category is a **controlled** field, like the date, because two things change
 <datalist id="payees">
 ```
 The browser shows these while you type in the field that has `list="payees"`. Any other text is accepted too.
+
+### ReconciledBox.tsx: a checkbox that saves by itself
+
+```tsx
+const [saving, setSaving] = useState<boolean | null>(null)
+```
+The new value while it is being saved, and `null` the rest of the time.
+
+```tsx
+checked={saving ?? movement.reconciled}
+```
+`a ?? b` means "`a`, unless it is `null` or `undefined`; then `b`". So the checkbox shows the new value at once, without waiting. When saving ends, `saving` is `null` again and the checkbox shows what the backend has: the new value, or the old one if it failed. This is called an **optimistic update**.
+
+**Telling the parent**
+```tsx
+onProblem(text)
+```
+The checkbox is too small to show a message, so it hands the text to `MovementList`, which keeps it in its own state and shows it above the table.
 
 ## 4. How to review a frontend change
 

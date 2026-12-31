@@ -136,6 +136,7 @@ export default function AccountPage({ id }: { id: number }) {
           />
           <MovementList
             title="Movements"
+            reconcilable
             movements={page.movements}
             account={page.account}
             options={options}

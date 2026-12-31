@@ -20,6 +20,8 @@ from moneybriz.money import parse_amount
 
 YEARS_AHEAD = 5
 
+UNTICK_FIRST = "Untick Reconciled to change this."
+
 # Eight or more digits, even with spaces or any kind of dash between them.
 LONG_NUMBER = re.compile(r"\d(?:[\s\-\u2010-\u2015\u2212]*\d){7}")
 
@@ -67,6 +69,10 @@ class Counted(Protocol):
     amount_cents: int
 
 
+class StillUpcoming(Exception):
+    """The bank hasn't recorded this movement yet, so it can't be reconciled."""
+
+
 class InvalidMovement(Exception):
     """Holds one message per wrong field."""
 
@@ -78,6 +84,12 @@ class InvalidMovement(Exception):
 def is_upcoming(day: date, today: date) -> bool:
     """A movement counts from its own date on."""
     return day > today
+
+
+def check_mark(reconciled: bool, day: date, today: date) -> None:
+    """Refuse to mark an upcoming movement. Removing a mark is always allowed."""
+    if reconciled and is_upcoming(day, today):
+        raise StillUpcoming
 
 
 def _change(type: str, movement: Counted) -> int:
@@ -162,8 +174,13 @@ def _read_category(text: str, direction: str) -> str:
     return text
 
 
-def read_movement(form: dict[str, str], today: date, opening_date: date) -> NewMovement:
-    """Check every field and return the movement, or raise InvalidMovement with all the errors."""
+def read_movement(
+    form: dict[str, str], today: date, opening_date: date, reconciled: Counted | None = None
+) -> NewMovement:
+    """Check every field and return the movement, or raise InvalidMovement with all the errors.
+
+    When editing a reconciled movement, pass it as reconciled: what the bank confirmed can't change.
+    """
     values, errors = read_fields(
         form,
         {
@@ -175,6 +192,15 @@ def read_movement(form: dict[str, str], today: date, opening_date: date) -> NewM
             "note": lambda text: _read_text(text, 200),
         },
     )
+    if reconciled:
+        confirmed = {
+            "direction": reconciled.direction,
+            "date": reconciled.date,
+            "amount": reconciled.amount_cents,
+        }
+        for field, saved in confirmed.items():
+            if field in values and values[field] != saved:
+                errors[field] = UNTICK_FIRST
     if errors:
         raise InvalidMovement(errors)
 
