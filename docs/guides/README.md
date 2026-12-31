@@ -67,7 +67,7 @@ In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and c
 
 | Check | Result | Why |
 |---|---|---|
-| pytest | 34 fail | They expect the exact format |
+| pytest | More than 30 fail | They expect the exact format |
 | Vitest | Passes | It uses a fake API with its own amounts |
 | Playwright | All 3 tests fail | The first gets `-80 000,00` from the real API |
 

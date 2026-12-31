@@ -24,7 +24,7 @@ export default function App() {
     <main
       ref={main}
       tabIndex={-1} // Lets the code above move the focus here. Tab still skips it.
-      className="mx-auto grid max-w-3xl grid-cols-1 gap-6 p-6 outline-none"
+      className="mx-auto grid max-w-4xl grid-cols-1 gap-6 p-6 outline-none"
     >
       {/* A new key makes React start again, so one account never shows another one's data. */}
       {id ? <AccountPage key={id} id={Number(id)} /> : <AccountsPage />}

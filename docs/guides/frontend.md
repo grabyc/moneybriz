@@ -35,7 +35,7 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 | `src/AccountForm.tsx` | The form for adding and editing |
 | `src/EditAccount.tsx` | The Edit button of a row, and its dialog |
 | `src/AccountPage.tsx` | The page of one account: balances, upcoming and past movements |
-| `src/MovementList.tsx` | A table of movements, used for both |
+| `src/MovementList.tsx` | A table of movements with the balance after each one, used for both |
 | `src/MovementForm.tsx` | The form for adding and editing a movement |
 | `src/EditMovement.tsx` | The Edit button of a movement, and its dialog |
 | `src/DeleteQuestion.tsx` | The delete button, and the question it asks. For accounts and movements |

@@ -8,9 +8,9 @@ The account list ends each currency's table with a total: savings minus what is 
 ## Time
 | Step | Hours |
 |---|---|
-| Interview, spec and plan review | [owner] |
-| Review | [owner] |
-| Total | [owner] |
+| Interview, spec and plan review | 0.5 |
+| Review | 0 |
+| Total | 0.5 |
 
 ## The loop
 - **Spec:** one round of three questions, 3 decisions. Spec and plan approved together.
@@ -18,7 +18,7 @@ The account list ends each currency's table with a total: savings minus what is 
 - **Verify:** 220 pytest, 58 Vitest and 3 Playwright tests. Also broke 6 backend lines one at
   a time, and a test failed each time. Looked at the page in a normal and a narrow window with
   the largest amounts. With 20.000 made-up movements the list takes 0,4 seconds.
-- **Review:** [owner]
+- **Review:** nothing
 
 ## Problems found before merge
 | Problem | How it was found | Response |
@@ -26,13 +26,13 @@ The account list ends each currency's table with a total: savings minus what is 
 | The results of two exercises in the guide were out of date | Repeating them in a copy | Corrected |
 
 ## Defects found after merge
-[owner]
+nothing
 
 ## Lessons
-[owner]
+nothing
 
 ## Change for the next slice
-[owner]
+nothing
 
 ## Open items
 - In a narrow window, balances and totals are cut off until the table is scrolled sideways.

@@ -14,6 +14,9 @@ test('adds, edits and deletes movements with the keyboard', async ({ page, reque
 
   const press = (key: string) => page.keyboard.press(key)
   const balance = page.getByText('Current balance').locator('..')
+  // The Balance column: the fifth cell, in the only movement of each table.
+  const balanceAfter = (table: string) =>
+    page.getByRole('region', { name: table }).getByRole('row').nth(1).getByRole('cell').nth(4)
   const dialog = page.getByRole('dialog', { name: 'Add movement' })
   const add = page.getByRole('button', { name: 'Add movement' })
 
@@ -61,6 +64,7 @@ test('adds, edits and deletes movements with the keyboard', async ({ page, reque
   await expect(dialog).toBeHidden()
   await expect(add).toBeFocused()
   await expect(balance).toContainText('79.999,50')
+  await expect(balanceAfter('Movements')).toContainText('79.999,50')
 
   // A future movement is shown apart and doesn't change the balance.
   const accountId = (await created.json()).id
@@ -80,6 +84,7 @@ test('adds, edits and deletes movements with the keyboard', async ({ page, reque
   // The address belongs to this account: reload, back and forward work.
   await page.reload()
   await expect(page.getByRole('region', { name: 'Upcoming' })).toContainText('Landlord')
+  await expect(balanceAfter('Upcoming')).toContainText('78.999,50')
   await expect(page.getByRole('region', { name: 'Movements' })).toContainText('Groceries · Weekly')
   await expect(balance).toContainText('79.999,50')
   await page.goBack()
@@ -98,6 +103,8 @@ test('adds, edits and deletes movements with the keyboard', async ({ page, reque
   await expect(editing).toBeHidden()
   await expect(edit).toBeFocused()
   await expect(balance).toContainText('74.999,50')
+  await expect(balanceAfter('Movements')).toContainText('74.999,50')
+  await expect(balanceAfter('Upcoming')).toContainText('73.999,50')
 
   // Delete.
   await press('Enter')
@@ -111,4 +118,5 @@ test('adds, edits and deletes movements with the keyboard', async ({ page, reque
   await expect(edit).toHaveCount(0)
   await expect(add).toBeFocused()
   await expect(balance).toContainText('100.000,00')
+  await expect(balanceAfter('Upcoming')).toContainText('99.000,00')
 })

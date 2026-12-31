@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
+from itertools import accumulate
 from typing import Protocol
 
 from moneybriz.accounts import (
@@ -79,17 +80,27 @@ def is_upcoming(day: date, today: date) -> bool:
     return day > today
 
 
+def _change(type: str, movement: Counted) -> int:
+    """How much a movement adds to the balance. Below zero, it lowers it."""
+    # A card balance is money owed, so spending raises it and a refund lowers it.
+    raises = Direction.money_out if type == AccountType.credit_card else Direction.money_in
+    return movement.amount_cents if movement.direction == raises else -movement.amount_cents
+
+
 def current_balance(
     type: str, opening_cents: int, movements: Iterable[Counted], today: date
 ) -> int:
     """The opening balance plus every movement dated up to today."""
-    # A card balance is money owed, so spending raises it and a refund lowers it.
-    raises = Direction.money_out if type == AccountType.credit_card else Direction.money_in
     return opening_cents + sum(
-        movement.amount_cents if movement.direction == raises else -movement.amount_cents
-        for movement in movements
-        if not is_upcoming(movement.date, today)
+        _change(type, movement) for movement in movements if not is_upcoming(movement.date, today)
     )
+
+
+def running_balances(type: str, opening_cents: int, movements: Iterable[Counted]) -> list[int]:
+    """The balance after each movement, which must come oldest first."""
+    changes = (_change(type, movement) for movement in movements)
+    _, *balances = accumulate(changes, initial=opening_cents)
+    return balances
 
 
 def distinct_payees(payees: Iterable[str]) -> list[str]:

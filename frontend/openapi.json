@@ -471,14 +471,14 @@
           },
           "upcoming": {
             "items": {
-              "$ref": "#/components/schemas/MovementView"
+              "$ref": "#/components/schemas/ListedMovement"
             },
             "type": "array",
             "title": "Upcoming"
           },
           "movements": {
             "items": {
-              "$ref": "#/components/schemas/MovementView"
+              "$ref": "#/components/schemas/ListedMovement"
             },
             "type": "array",
             "title": "Movements"
@@ -697,6 +697,53 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "ListedMovement": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "payee": {
+            "type": "string",
+            "title": "Payee"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/BalanceView"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "direction",
+          "date",
+          "amount",
+          "payee",
+          "category",
+          "note",
+          "balance"
+        ],
+        "title": "ListedMovement",
+        "description": "A movement in the list of its account."
       },
       "Message": {
         "properties": {

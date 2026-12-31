@@ -45,7 +45,7 @@ These qualities shape the design most:
 ## 2. Constraints
 | Constraint | Source |
 |---|---|
-| Runs on one shared household computer. No hosting, logins or mobile app in version 1 | Brief |
+| Desktop version: runs on one shared household computer, in a normal browser window. No hosting, logins or mobile phone version in version 1 | Brief |
 | FastAPI, SQLite, React and TypeScript | Brief |
 | Validation and calculations stay in Python | Brief, `CLAUDE.md` |
 | Real data never enters git, tests, specs or prompts. The repo is public | Brief, `CLAUDE.md` |
@@ -114,6 +114,7 @@ None of this exists yet, so the other pages don't describe it. The [brief](../pr
 - Spending by category, and balances per currency (slice 5)
 - AI suggestions (slice 6). Before it, the owner decides whether real descriptions may leave the computer. The default is no
 - An online version, as a future release
+- A mobile phone version, to be considered in the future
 
 ## 7. About this documentation
 - **[arc42](https://arc42.org/overview)** gives the topics, and the **[C4 model](https://c4model.com/)** gives the levels of the diagrams: context, containers and components. C4's fourth level, code, is left out: it goes out of date quickly, and the code is short.

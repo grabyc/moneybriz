@@ -34,7 +34,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 |---|---|---|
 | `money.py` | Turns `150.000,50` into cents and back | Nothing else |
 | `accounts.py` | The account rules: what is valid, what counts as debt, the total of several accounts | `money.py` |
-| `movements.py` | The movement rules: categories, what is valid, what is upcoming, the current balance | `accounts.py`, `money.py` |
+| `movements.py` | The movement rules: categories, what is valid, what is upcoming, the current balance and the one after each movement | `accounts.py`, `money.py` |
 | `storage.py` | Saves and loads accounts and movements | `accounts.py`, `movements.py` |
 | `app.py` | The API: receives requests and sends answers | All of the above |
 | `backup.py` | Copies the data file, and puts a copy back | Nothing else |
@@ -52,6 +52,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_edit_accounts.py` | The examples and edge cases of spec 001a: editing and deleting |
 | `test_movements.py` | The examples and edge cases of spec 002a, through the API |
 | `test_totals.py` | The examples of spec 002c, and the total after each kind of change |
+| `test_running_balance.py` | The examples of spec 002d |
 | `test_backup.py`, `test_restore.py` | The examples and edge cases of spec 001b |
 | `test_app.py` | The test message, and serving the built page |
 | `test_main.py` | The app listens on this computer only |
@@ -166,17 +167,32 @@ This line in `storage.py` stops the database from giving a deleted account's num
 ### The balance is calculated, not stored
 
 ```python
-raises = Direction.money_out if type == AccountType.credit_card else Direction.money_in
+def _change(type: str, movement: Counted) -> int:
+    …
+    raises = Direction.money_out if type == AccountType.credit_card else Direction.money_in
+    return movement.amount_cents if movement.direction == raises else -movement.amount_cents
+```
+```python
 return opening_cents + sum(
-    movement.amount_cents if movement.direction == raises else -movement.amount_cents
-    for movement in movements
-    if not is_upcoming(movement.date, today)
+    _change(type, movement) for movement in movements if not is_upcoming(movement.date, today)
 )
 ```
-This is `current_balance` in `movements.py`, the most important calculation so far.
+These are `_change` and `current_balance` in `movements.py`, the most important calculation so far.
 - **Every stored amount is positive.** `raises` says which direction increases this kind of balance: spending increases a card debt, and income increases savings.
 - **Upcoming movements are skipped.** When their date arrives they are no longer skipped, so nothing has to run at midnight.
 - **Nothing is stored,** so editing or deleting a movement can't leave an old balance behind.
+
+### The balance after each movement
+
+```python
+changes = (_change(type, movement) for movement in movements)
+_, *balances = accumulate(changes, initial=opening_cents)
+```
+This is `running_balances` in `movements.py`. `accumulate` comes with Python: it adds one number at a time and gives every result on the way. The first result is the opening balance itself, so `_, *balances` leaves it out and keeps the rest.
+
+- **One rule for plus or minus.** It uses `_change` too, so it can't disagree with the current balance.
+- **The order matters,** so `account_page` in `app.py` sorts by date first, and then by the order of adding.
+- **Upcoming movements are included.** Their dates are the latest, so they come last and show the expected balance.
 
 ### The total per currency
 

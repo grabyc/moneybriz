@@ -10,7 +10,7 @@ import {
   updateMovement,
   type AccountPage,
   type AccountView,
-  type MovementView,
+  type ListedMovement,
 } from '@/client'
 
 vi.mock('@/client', () => ({
@@ -35,7 +35,7 @@ const visa: AccountView = {
   current_balance: { amount: '-86.000,00', is_debt: true, meaning: 'owed' },
   movement_count: 3,
 }
-const clothing: MovementView = {
+const clothing: ListedMovement = {
   id: 1,
   direction: 'money_out',
   date: '05/01/2027',
@@ -43,8 +43,9 @@ const clothing: MovementView = {
   payee: 'Shoe shop',
   category: 'Clothing',
   note: 'First installment',
+  balance: { amount: '-90.000,00', is_debt: true, meaning: 'owed' },
 }
-const refund: MovementView = {
+const refund: ListedMovement = {
   id: 2,
   direction: 'money_in',
   date: '08/01/2027',
@@ -52,8 +53,15 @@ const refund: MovementView = {
   payee: 'Shoe shop',
   category: 'Refund',
   note: '',
+  balance: { amount: '-86.000,00', is_debt: true, meaning: 'owed' },
 }
-const installment: MovementView = { ...clothing, id: 3, date: '20/01/2027', note: '' }
+const installment: ListedMovement = {
+  ...clothing,
+  id: 3,
+  date: '20/01/2027',
+  note: '',
+  balance: { amount: '-96.000,00', is_debt: true, meaning: 'owed' },
+}
 const full: AccountPage = { account: visa, upcoming: [installment], movements: [refund, clothing] }
 const empty: AccountPage = {
   account: { ...visa, movement_count: 0 },
@@ -144,7 +152,7 @@ test('shows upcoming movements apart, and each one in the column for its directi
   expect(cells(upcoming.getAllByRole('row')[1])[0]).toBe('20/01/2027')
 
   const headings = movements.getAllByRole('columnheader').map((cell) => cell.textContent)
-  expect(headings).toEqual(['Date', 'Payee', 'Money out', 'Money in', 'Actions'])
+  expect(headings).toEqual(['Date', 'Payee', 'Money out', 'Money in', 'Balance', 'Actions'])
   // The backend decides the order, so the page must keep it.
   const [, first, second] = movements.getAllByRole('row')
   expect(cells(first)).toEqual(['08/01/2027', 'Shoe shopRefund', '', '4.000,00'])
@@ -154,6 +162,25 @@ test('shows upcoming movements apart, and each one in the column for its directi
     '10.000,00',
     '',
   ])
+})
+
+test('shows the balance after each movement, in both tables', async () => {
+  // In favor after the refund, so both colours appear.
+  const inFavor = { amount: '1.000,00', is_debt: false, meaning: 'in your favor' }
+  pageReturns({ ...full, movements: [{ ...refund, balance: inFavor }, clothing] })
+  open('#/accounts/7')
+
+  for (const [title, row, amount, meaning] of [
+    ['Upcoming', 1, '-96.000,00', 'owed'],
+    ['Movements', 1, '1.000,00', 'in your favor'],
+    ['Movements', 2, '-90.000,00', 'owed'],
+  ] as const) {
+    const table = within(await screen.findByRole('region', { name: title }))
+    const cell = within(table.getAllByRole('row')[row]).getAllByRole('cell')[4]
+    const balance = within(cell).getByText(amount).parentElement!
+    expect(balance.className.includes('text-red-700')).toBe(meaning === 'owed')
+    expect(within(balance).getByText(meaning).className).toBe('sr-only')
+  }
 })
 
 test('invites to add the first movement when there are none', async () => {
