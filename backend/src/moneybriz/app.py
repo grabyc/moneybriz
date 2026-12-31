@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -19,8 +20,26 @@ from moneybriz.accounts import (
     read_account,
     sort_key,
 )
-from moneybriz.money import typed_amount
-from moneybriz.storage import Account, AccountGone, AccountStore
+from moneybriz.money import format_amount, typed_amount
+from moneybriz.movements import (
+    CATEGORIES,
+    Direction,
+    InvalidMovement,
+    current_balance,
+    distinct_payees,
+    is_upcoming,
+    read_movement,
+)
+from moneybriz.storage import (
+    Account,
+    AccountGone,
+    AccountHasMovements,
+    AccountStore,
+    Movement,
+    MovementGone,
+)
+
+ACCOUNT_GONE = "This account no longer exists."
 
 
 class Message(BaseModel):
@@ -37,10 +56,29 @@ class AccountForm(BaseModel):
     opening_date: str = ""
 
 
-class AccountErrors(BaseModel):
+class MovementForm(BaseModel):
+    """What the user typed, unchecked. An empty text means the field was left blank."""
+
+    direction: str = ""
+    date: str = ""
+    amount: str = ""
+    payee: str = ""
+    category: str = ""
+    note: str = ""
+
+
+class FormErrors(BaseModel):
     """One message per wrong field."""
 
     errors: dict[str, str]
+
+
+class BalanceView(BaseModel):
+    """A balance, ready to display."""
+
+    amount: str
+    is_debt: bool
+    meaning: str
 
 
 class AccountView(BaseModel):
@@ -55,10 +93,45 @@ class AccountView(BaseModel):
     is_debt: bool
     balance_meaning: str
     opening_date: str
+    current_balance: BalanceView
+    movement_count: int  # Upcoming ones too. Above zero, type and currency can't change.
 
 
-def view(account: Account) -> AccountView:
+class MovementView(BaseModel):
+    """A movement, ready to display and to fill in the edit form."""
+
+    id: int
+    direction: Direction
+    date: str
+    amount: str
+    payee: str
+    category: str
+    note: str
+
+
+class AccountPage(BaseModel):
+    """One account and its movements, in the order they are shown."""
+
+    account: AccountView
+    upcoming: list[MovementView]
+    movements: list[MovementView]
+
+
+class Categories(BaseModel):
+    money_out: list[str]
+    money_in: list[str]
+
+
+class MovementOptions(BaseModel):
+    """What the movement form offers to choose from."""
+
+    categories: Categories
+    payees: list[str]
+
+
+def view(account: Account, movements: list[Movement], today: date) -> AccountView:
     cents = account.opening_balance_cents
+    current = current_balance(account.type, cents, movements, today)
     return AccountView(
         id=account.id,
         nickname=account.nickname,
@@ -69,7 +142,45 @@ def view(account: Account) -> AccountView:
         is_debt=is_debt(account.type, cents),
         balance_meaning=balance_meaning(account.type, cents),
         opening_date=account.opening_date.strftime(DATE_FORMAT),
+        current_balance=BalanceView(
+            amount=display_balance(account.type, current),
+            is_debt=is_debt(account.type, current),
+            meaning=balance_meaning(account.type, current),
+        ),
+        movement_count=len(movements),
     )
+
+
+def movement_view(movement: Movement) -> MovementView:
+    return MovementView(
+        id=movement.id,
+        direction=movement.direction,
+        date=movement.date.strftime(DATE_FORMAT),
+        amount=format_amount(movement.amount_cents),
+        payee=movement.payee,
+        category=movement.category,
+        note=movement.note,
+    )
+
+
+def account_page(account: Account, movements: list[Movement], today: date) -> AccountPage:
+    upcoming = [m for m in movements if is_upcoming(m.date, today)]
+    counted = [m for m in movements if not is_upcoming(m.date, today)]
+    upcoming.sort(key=lambda m: (m.date, m.id))
+    counted.sort(key=lambda m: (m.date, m.id), reverse=True)
+    return AccountPage(
+        account=view(account, movements, today),
+        upcoming=[movement_view(m) for m in upcoming],
+        movements=[movement_view(m) for m in counted],
+    )
+
+
+def invalid_form(invalid: InvalidAccount | InvalidMovement) -> JSONResponse:
+    return JSONResponse({"errors": invalid.errors}, status_code=400)
+
+
+def message(text: str, status_code: int) -> JSONResponse:
+    return JSONResponse({"text": text}, status_code=status_code)
 
 
 def create_app(
@@ -92,43 +203,120 @@ def create_app(
     @app.get("/api/accounts", operation_id="listAccounts")
     def list_accounts() -> list[AccountView]:
         accounts = sorted(store.all(), key=lambda a: (a.currency, sort_key(a.nickname)))
-        return [view(account) for account in accounts]
+        movements = defaultdict(list)
+        for movement in store.movements():
+            movements[movement.account_id].append(movement)
+        return [view(account, movements[account.id], today()) for account in accounts]
 
     @app.post(
         "/api/accounts",
         operation_id="createAccount",
         status_code=201,
         response_model=AccountView,
-        responses={400: {"model": AccountErrors}},
+        responses={400: {"model": FormErrors}},
     )
     def create_account(form: AccountForm):
         try:
             new = read_account(form.model_dump(), today(), store.used_nicknames())
-            return view(store.add(new))
+            return view(store.add(new), [], today())
         except InvalidAccount as invalid:
-            return JSONResponse({"errors": invalid.errors}, status_code=400)
+            return invalid_form(invalid)
+
+    @app.get(
+        "/api/accounts/{account_id}",
+        operation_id="getAccount",
+        response_model=AccountPage,
+        responses={404: {"model": Message}},
+    )
+    def get_account(account_id: int):
+        try:
+            return account_page(store.get(account_id), store.movements(account_id), today())
+        except AccountGone:
+            return message(ACCOUNT_GONE, 404)
 
     @app.put(
         "/api/accounts/{account_id}",
         operation_id="updateAccount",
         response_model=AccountView,
-        responses={400: {"model": AccountErrors}, 404: {"model": Message}},
+        responses={400: {"model": FormErrors}, 404: {"model": Message}},
     )
     def update_account(account_id: int, form: AccountForm):
+        used = store.used_nicknames(except_id=account_id)
         try:
-            # First, so a deleted account is reported even if the form has errors too.
-            store.check_exists(account_id)
-            used = store.used_nicknames(except_id=account_id)
-            new = read_account(form.model_dump(), today(), used)
-            return view(store.update(account_id, new))
+            account = store.update(
+                account_id,
+                lambda in_use: read_account(form.model_dump(), today(), used, in_use),
+            )
+            return view(account, store.movements(account_id), today())
         except InvalidAccount as invalid:
-            return JSONResponse({"errors": invalid.errors}, status_code=400)
+            return invalid_form(invalid)
         except AccountGone:
-            return JSONResponse({"text": "This account no longer exists."}, status_code=404)
+            return message(ACCOUNT_GONE, 404)
 
-    @app.delete("/api/accounts/{account_id}", operation_id="deleteAccount", status_code=204)
-    def delete_account(account_id: int) -> None:
-        store.delete(account_id)
+    @app.delete(
+        "/api/accounts/{account_id}",
+        operation_id="deleteAccount",
+        status_code=204,
+        responses={409: {"model": Message}},
+    )
+    def delete_account(account_id: int):
+        try:
+            store.delete(account_id)
+        except AccountHasMovements as error:
+            what = (
+                "1 movement. Delete it"
+                if error.count == 1
+                else f"{error.count} movements. Delete them"
+            )
+            return message(f"This account has {what} first.", 409)
+
+    @app.get("/api/movement-options", operation_id="getMovementOptions")
+    def get_movement_options() -> MovementOptions:
+        return MovementOptions(
+            categories=Categories(**CATEGORIES),
+            payees=distinct_payees(movement.payee for movement in store.movements()),
+        )
+
+    @app.post(
+        "/api/accounts/{account_id}/movements",
+        operation_id="createMovement",
+        status_code=201,
+        response_model=MovementView,
+        responses={400: {"model": FormErrors}, 404: {"model": Message}},
+    )
+    def create_movement(account_id: int, form: MovementForm):
+        try:
+            movement = store.add_movement(
+                account_id,
+                lambda opening_date: read_movement(form.model_dump(), today(), opening_date),
+            )
+            return movement_view(movement)
+        except InvalidMovement as invalid:
+            return invalid_form(invalid)
+        except AccountGone:
+            return message(ACCOUNT_GONE, 404)
+
+    @app.put(
+        "/api/movements/{movement_id}",
+        operation_id="updateMovement",
+        response_model=MovementView,
+        responses={400: {"model": FormErrors}, 404: {"model": Message}},
+    )
+    def update_movement(movement_id: int, form: MovementForm):
+        try:
+            movement = store.update_movement(
+                movement_id,
+                lambda opening_date: read_movement(form.model_dump(), today(), opening_date),
+            )
+            return movement_view(movement)
+        except InvalidMovement as invalid:
+            return invalid_form(invalid)
+        except MovementGone:
+            return message("This movement no longer exists.", 404)
+
+    @app.delete("/api/movements/{movement_id}", operation_id="deleteMovement", status_code=204)
+    def delete_movement(movement_id: int) -> None:
+        store.delete_movement(movement_id)
 
     # Mounted last: "/" matches every path, so API routes must come first.
     if dist_dir is not None:

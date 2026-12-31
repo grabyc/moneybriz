@@ -1,7 +1,7 @@
 """Account rules. No web or database code here, so they can be tested and reused alone."""
 
 import unicodedata
-from collections.abc import Set
+from collections.abc import Callable, Set
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
@@ -31,6 +31,15 @@ class NewAccount:
     currency: Currency
     opening_balance_cents: int
     opening_date: date
+
+
+@dataclass(frozen=True)
+class InUse:
+    """What an account can no longer change, because it has movements."""
+
+    type: str
+    currency: str
+    first_movement: date
 
 
 class InvalidAccount(Exception):
@@ -72,6 +81,27 @@ def balance_meaning(type: str, cents: int) -> str:
     return "overdrawn" if is_debt(type, cents) else "available"
 
 
+def parse_date(text: str) -> date:
+    """Read a date such as 28/12/2026, or raise ValueError with a message."""
+    try:
+        return datetime.strptime(text.strip(), DATE_FORMAT).date()
+    except ValueError:
+        raise ValueError("Enter a date such as 28/12/2026.") from None
+
+
+def read_fields(
+    form: dict[str, str], readers: dict[str, Callable[[str], object]]
+) -> tuple[dict, dict[str, str]]:
+    """Read every field. Returns the values, and one message for each field that is wrong."""
+    values, errors = {}, {}
+    for field, read in readers.items():
+        try:
+            values[field] = read(form[field])
+        except ValueError as error:
+            errors[field] = str(error)
+    return values, errors
+
+
 def _read_nickname(text: str, used_nicknames: Set[str]) -> str:
     nickname = text.strip()
     if not nickname:
@@ -85,15 +115,19 @@ def _read_nickname(text: str, used_nicknames: Set[str]) -> str:
     return nickname
 
 
-def _read_type(text: str) -> AccountType:
+def _read_type(text: str, in_use: InUse | None) -> AccountType:
     if text not in list(AccountType):
         raise ValueError("Choose Savings or Credit card.")
+    if in_use and text != in_use.type:
+        raise ValueError("The type can't change once the account has movements.")
     return AccountType(text)
 
 
-def _read_currency(text: str) -> Currency:
+def _read_currency(text: str, in_use: InUse | None) -> Currency:
     if text not in list(Currency):
         raise ValueError("Choose ARS or USD.")
+    if in_use and text != in_use.currency:
+        raise ValueError("The currency can't change once the account has movements.")
     return Currency(text)
 
 
@@ -103,31 +137,30 @@ def _read_balance(text: str) -> int:
     return parse_amount(text)
 
 
-def _read_date(text: str, today: date) -> date:
-    try:
-        day = datetime.strptime(text.strip(), DATE_FORMAT).date()
-    except ValueError:
-        raise ValueError("Enter a date such as 28/12/2026.") from None
+def _read_opening_date(text: str, today: date, in_use: InUse | None) -> date:
+    day = parse_date(text)
     if day > today:
         raise ValueError("The date can't be in the future.")
+    if in_use and day >= in_use.first_movement:
+        first = in_use.first_movement.strftime(DATE_FORMAT)
+        raise ValueError(f"Enter a date before the first movement, {first}.")
     return day
 
 
-def read_account(form: dict[str, str], today: date, used_nicknames: Set[str]) -> NewAccount:
+def read_account(
+    form: dict[str, str], today: date, used_nicknames: Set[str], in_use: InUse | None = None
+) -> NewAccount:
     """Check every field and return the account, or raise InvalidAccount with all the errors."""
-    readers = {
-        "nickname": lambda text: _read_nickname(text, used_nicknames),
-        "type": _read_type,
-        "currency": _read_currency,
-        "opening_balance": _read_balance,
-        "opening_date": lambda text: _read_date(text, today),
-    }
-    values, errors = {}, {}
-    for field, read in readers.items():
-        try:
-            values[field] = read(form[field])
-        except ValueError as error:
-            errors[field] = str(error)
+    values, errors = read_fields(
+        form,
+        {
+            "nickname": lambda text: _read_nickname(text, used_nicknames),
+            "type": lambda text: _read_type(text, in_use),
+            "currency": lambda text: _read_currency(text, in_use),
+            "opening_balance": _read_balance,
+            "opening_date": lambda text: _read_opening_date(text, today, in_use),
+        },
+    )
     if errors:
         raise InvalidAccount(errors)
 

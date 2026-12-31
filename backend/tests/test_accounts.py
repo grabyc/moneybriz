@@ -209,6 +209,8 @@ def test_list_says_what_the_balance_means(app: App, type, balance, shown, typed,
         "is_debt": is_debt,
         "balance_meaning": meaning,
         "opening_date": "01/12/2026",
+        "current_balance": {"amount": shown, "is_debt": is_debt, "meaning": meaning},
+        "movement_count": 0,
     }
 
 

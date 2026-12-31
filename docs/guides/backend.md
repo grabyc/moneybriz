@@ -8,10 +8,11 @@ The backend is the Python program that holds the rules and the data. It lives in
 1. [What the backend tools do](#1-what-the-backend-tools-do)
 2. [What each backend file is for](#2-what-each-backend-file-is-for)
 3. [Following one account](#3-following-one-account)
-4. [Patterns worth knowing](#4-patterns-worth-knowing)
-5. [Backups](#5-backups)
-6. [How the data stays private](#6-how-the-data-stays-private)
-7. [How to review a backend change](#7-how-to-review-a-backend-change)
+4. [Movements and the balance](#4-movements-and-the-balance)
+5. [Patterns worth knowing](#5-patterns-worth-knowing)
+6. [Backups](#6-backups)
+7. [How the data stays private](#7-how-the-data-stays-private)
+8. [How to review a backend change](#8-how-to-review-a-backend-change)
 
 ## 1. What the backend tools do
 
@@ -33,14 +34,15 @@ The backend is the Python program that holds the rules and the data. It lives in
 |---|---|---|
 | `money.py` | Turns `150.000,50` into cents and back | Nothing else |
 | `accounts.py` | The account rules: what is valid, what counts as debt | `money.py` |
-| `storage.py` | Saves and loads accounts | `accounts.py` |
+| `movements.py` | The movement rules: categories, what is valid, what is upcoming, the current balance | `accounts.py`, `money.py` |
+| `storage.py` | Saves and loads accounts and movements | `accounts.py`, `movements.py` |
 | `app.py` | The API: receives requests and sends answers | All of the above |
 | `backup.py` | Copies the data file, and puts a copy back | Nothing else |
 | `restore.py` | The questions `./restore.sh` asks in the terminal | `backup.py`, `__main__.py` |
 | `__main__.py` | Starts the app, and decides the address and the data folder | `app.py`, `backup.py` |
 | `export_openapi.py` | Writes the API description used to generate the frontend client | `app.py` |
 
-**Why they are separate:** `money.py` and `accounts.py` know nothing about the web or the database. You can test a money rule without starting anything, and change how data is saved without touching the rules.
+**Why they are separate:** `money.py`, `accounts.py` and `movements.py` know nothing about the web or the database. You can test a money rule without starting anything, and change how data is saved without touching the rules.
 
 **The tests, in `tests/`**
 | File | What it checks |
@@ -48,6 +50,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_money.py` | Reading and showing amounts |
 | `test_accounts.py` | The examples and edge cases of spec 001, through the API |
 | `test_edit_accounts.py` | The examples and edge cases of spec 001a: editing and deleting |
+| `test_movements.py` | The examples and edge cases of spec 002a, through the API |
 | `test_backup.py`, `test_restore.py` | The examples and edge cases of spec 001b |
 | `test_app.py` | The test message, and serving the built page |
 | `test_main.py` | The app listens on this computer only |
@@ -79,9 +82,9 @@ A Pydantic model. Every field is text with an empty default, because this only d
 def create_account(form: AccountForm):
     try:
         new = read_account(form.model_dump(), today(), store.used_nicknames())
-        return view(store.add(new))
+        return view(store.add(new), [], today())
     except InvalidAccount as invalid:
-        return JSONResponse({"errors": invalid.errors}, status_code=400)
+        return invalid_form(invalid)
 ```
 - `@app.post` connects the address to the function.
 - `form: AccountForm` makes FastAPI read the request and fill in the model.
@@ -95,9 +98,9 @@ for field, read in readers.items():
         values[field] = read(form[field])
     except ValueError as error:
         errors[field] = str(error)
-if errors:
-    raise InvalidAccount(errors)
+return values, errors
 ```
+This is `read_fields`. Accounts and movements both use it.
 - `readers` holds one small function per field. Each one returns a clean value, or raises `ValueError` with a message for the user.
 - The loop does not stop at the first problem, so the form can show **every error at once**.
 
@@ -137,10 +140,13 @@ is_debt=is_debt(account.type, cents),
 
 ```python
 used = store.used_nicknames(except_id=account_id)
-new = read_account(form.model_dump(), today(), used)
-return view(store.update(account_id, new))
+…
+account = store.update(
+    account_id,
+    lambda in_use: read_account(form.model_dump(), today(), used, in_use),
+)
 ```
-Editing follows the same steps with the same rules. The only difference is that an account does not clash with its own nickname.
+Editing follows the same steps with the same rules, with two differences: an account does not clash with its own nickname, and `in_use` says what can't change because the account has movements. [The next section](#check-and-save-without-interruptions) explains the `lambda`.
 
 | Method and address | Action |
 |---|---|
@@ -154,7 +160,54 @@ __table_args__ = {"sqlite_autoincrement": True}
 ```
 This line in `storage.py` stops the database from giving a deleted account's number to a new one. Otherwise, an old browser tab could change the wrong account.
 
-## 4. Patterns worth knowing
+## 4. Movements and the balance
+
+### The balance is calculated, not stored
+
+```python
+raises = Direction.money_out if type == AccountType.credit_card else Direction.money_in
+return opening_cents + sum(
+    movement.amount_cents if movement.direction == raises else -movement.amount_cents
+    for movement in movements
+    if not is_upcoming(movement.date, today)
+)
+```
+This is `current_balance` in `movements.py`, the most important calculation so far.
+- **Every stored amount is positive.** `raises` says which direction increases this kind of balance: spending increases a card debt, and income increases savings.
+- **Upcoming movements are skipped.** When their date arrives they are no longer skipped, so nothing has to run at midnight.
+- **Nothing is stored,** so editing or deleting a movement can't leave an old balance behind.
+
+### Check and save without interruptions
+
+```python
+movement = store.add_movement(
+    account_id,
+    lambda opening_date: read_movement(form.model_dump(), today(), opening_date),
+)
+```
+The rule needs the account's opening date, which another tab could be changing at that moment. So `app.py` doesn't check first and save later. It gives the check to `storage.py` as a small function (`lambda`), and `storage.py` does three things in a row:
+1. Reserves the data with `BEGIN IMMEDIATE`. Other tabs can still read, but must wait to write.
+2. Calls the check with the opening date it has just read.
+3. Saves, which also ends the reservation.
+
+If the check fails, nothing is saved. `storage.py` still knows no rules, and `movements.py` still knows nothing about the database.
+
+### The database's own protection
+
+```python
+account_id: int = Field(foreign_key="account.id", index=True)
+```
+A **foreign key** says that this number must belong to a real account, so the database refuses to delete an account that still has movements. SQLite ignores this unless each connection turns it on, which `_turn_on_foreign_keys` does. `index=True` makes finding the movements of one account fast.
+
+| Method and address | Action |
+|---|---|
+| `GET /api/accounts/3` | Account 3 with its movements |
+| `POST /api/accounts/3/movements` | Add a movement to account 3 |
+| `PUT /api/movements/7` | Replace the details of movement 7 |
+| `DELETE /api/movements/7` | Delete movement 7 |
+| `GET /api/movement-options` | The categories, and the payees used before |
+
+## 5. Patterns worth knowing
 
 **Pass in what changes**
 ```python
@@ -184,7 +237,7 @@ def test_date_is_read_day_first(app: App, day: str):
 ```
 pytest runs the function once per value and reports each one separately. In `test_accounts.py`, `id="5"` ties a case to example 5 of the spec.
 
-## 5. Backups
+## 6. Backups
 
 ```python
 with lock(folder):
@@ -211,7 +264,7 @@ A function with `@contextmanager` can be used in a `with`. The part before `yiel
 
 **What backups do not cover:** a broken, lost or stolen computer, and changes made since the last copy.
 
-## 6. How the data stays private
+## 7. How the data stays private
 
 | Protection | Where |
 |---|---|
@@ -219,18 +272,18 @@ A function with `@contextmanager` can be used in a `with`. The part before `yiel
 | Another website cannot reach the app through your browser: unknown host names are refused | `TrustedHostMiddleware` in `app.py` |
 | Real data never enters git | `data/` in `.gitignore` |
 | Tests never use real data | `conftest.py` sets `MONEYBRIZ_DATA_DIR` to a temporary folder |
-| Account and card numbers are not stored by accident: a nickname with 8 or more digits is refused | `_read_nickname` in `accounts.py` |
+| Account and card numbers are not stored by accident: a nickname with 8 or more digits is refused, and so is a payee or note with 8 or more in a row | `_read_nickname` in `accounts.py`, `_read_text` in `movements.py` |
 
 There is no login, so anyone who uses your computer account can open the data file and its copies. A deleted account stays in the copies until newer ones replace them.
 
-## 7. How to review a backend change
+## 8. How to review a backend change
 
 1. **Tests:** read them first. Do they match the spec's examples? Was any test removed or loosened?
 2. **Money:** is it always whole cents? Look for `float`, `/` and `round`. Is ARS ever added to USD?
-3. **Place:** are the rules in `accounts.py` or `money.py`, and not in `app.py` or `storage.py`?
+3. **Place:** are the rules in `accounts.py`, `movements.py` or `money.py`, and not in `app.py` or `storage.py`?
 4. **Errors:** does each wrong input give a clear message, and leave the stored data unchanged?
 5. **Privacy:** does anything print, log or return more than it needs to?
-6. **Saved data:** did a table in `storage.py` change? Existing data files do not update themselves.
+6. **Saved data:** did a table in `storage.py` change? A new table is added by itself, but an existing one is not updated.
 7. **API:** if a model in `app.py` changed, was the client generated again? The `client` job in [CI](ci.md) checks this.
 8. **Packages:** is there anything new in `pyproject.toml`? It needs a reason.
 

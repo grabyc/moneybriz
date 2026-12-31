@@ -46,10 +46,11 @@ flowchart TB
     end
     subgraph edges["Web and files"]
         app["<b>app.py</b><br>The API"]
-        storage["<b>storage.py</b><br>Saves and loads accounts"]
+        storage["<b>storage.py</b><br>Saves and loads accounts<br>and movements"]
         backup["<b>backup.py</b><br>Copies, restores and locks the data"]
     end
     subgraph rules["Rules"]
+        movements["<b>movements.py</b><br>Movements and current balance"]
         accounts["<b>accounts.py</b><br>What is valid, what is debt"]
         money["<b>money.py</b><br>Amounts and cents"]
     end
@@ -60,13 +61,17 @@ flowchart TB
     restore --> backup
     export --> app
     app --> storage
+    app --> movements
     app --> accounts
     app --> money
+    storage --> movements
     storage --> accounts
+    movements --> accounts
+    movements --> money
     accounts --> money
 ```
 
-**The rule:** arrows never go from the rules to anything outside them. `accounts.py` and `money.py` may not import web or database code. `backend/tests/test_architecture.py` fails if they do.
+**The rule:** arrows never go from the rules to anything outside them. `movements.py`, `accounts.py` and `money.py` may not import web or database code. `backend/tests/test_architecture.py` fails if they do.
 
 Two details that the diagram can't show:
 - `backup.py` imports nothing from the app, but it counts the rows of the `account` table to check that a copy is usable. If that table is renamed, `backup.py` must change too.
@@ -112,9 +117,16 @@ The [frontend guide](../guides/frontend.md#3-reading-the-pages-code) explains th
 |---|---|---|
 | `GET /api/accounts` | Lists the accounts, sorted and ready to display | 200 |
 | `POST /api/accounts` | Adds an account | 201, or 400 with one message per wrong field |
+| `GET /api/accounts/{account_id}` | Gives one account with its upcoming and past movements, in order | 200, or 404 |
 | `PUT /api/accounts/{account_id}` | Changes an account | 200, 400, or 404 if it no longer exists |
-| `DELETE /api/accounts/{account_id}` | Deletes an account, or does nothing if it is already gone | 204 |
+| `DELETE /api/accounts/{account_id}` | Deletes an account, or does nothing if it is already gone | 204, or 409 if it has movements |
+| `POST /api/accounts/{account_id}/movements` | Adds a movement | 201, 400, or 404 if the account no longer exists |
+| `PUT /api/movements/{movement_id}` | Changes a movement | 200, 400, or 404 |
+| `DELETE /api/movements/{movement_id}` | Deletes a movement, or does nothing if it is already gone | 204 |
+| `GET /api/movement-options` | Lists the categories and the payees used before | 200 |
 | `GET /api/message` | Says that the app is running. The end-to-end tests wait for it | 200 |
+
+The page doesn't use the movement requests yet. They arrive with the second part of slice 2a.
 
 A request that doesn't have the expected shape gets FastAPI's own 422 answer. The page never sends one.
 
@@ -126,10 +138,11 @@ A request that doesn't have the expected shape gets FastAPI's own 422 answer. Th
 The API has no version number, because the page and the backend are always released together.
 
 ## 5. Data model
-There is one table so far.
+There are two tables. An account has any number of movements, and each movement belongs to one account.
 
 ```mermaid
 erDiagram
+    account ||--o{ movement : has
     account {
         INTEGER id PK "Never reused after a deletion"
         VARCHAR nickname "As typed, without spaces around it"
@@ -139,12 +152,23 @@ erDiagram
         BIGINT opening_balance_cents "Whole cents, can be negative"
         DATE opening_date "Balance at the end of this day"
     }
+    movement {
+        INTEGER id PK "Never reused after a deletion"
+        INTEGER account_id FK "The account it belongs to"
+        VARCHAR direction "money_out or money_in"
+        DATE date "Counts from this day on"
+        BIGINT amount_cents "Whole cents, always more than zero"
+        VARCHAR payee "Who was paid, or who paid"
+        VARCHAR category "One from the list for its direction"
+        VARCHAR note "Empty if there is none"
+    }
 ```
 
 - **Every field is required.**
 - **The sign of the balance depends on the type.** Positive means money available in a savings account, and money owed on a credit card.
 - **`nickname_key`** is the nickname in a form that ignores capitals. It is unique, so the database itself refuses a duplicate.
-- **The database doesn't check `type` or `currency`.** The rules in `accounts.py` do, before anything is saved.
-- **The balance shown is the opening balance.** Current balances need movements, which arrive in slice 2.
+- **The database doesn't check `type`, `currency`, `direction` or `category`.** The rules do, before anything is saved.
+- **The current balance isn't stored.** It is calculated each time from the opening balance and the movements dated up to today, so it can't disagree with them.
+- **The database refuses to delete an account that has movements.** The app checks first, to explain why. SQLite needs `PRAGMA foreign_keys = ON` for this, on each connection.
 
-The table is defined in `backend/src/moneybriz/storage.py`. Nothing updates existing data files if it changes: see [known gaps](quality-and-risks.md#4-known-gaps-and-technical-debt).
+Both tables are defined in `backend/src/moneybriz/storage.py`. A missing table is added when the app starts, but nothing updates a table that already exists: see [known gaps](quality-and-risks.md#4-known-gaps-and-technical-debt).

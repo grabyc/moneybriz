@@ -73,7 +73,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountErrors"
+                  "$ref": "#/components/schemas/FormErrors"
                 }
               }
             }
@@ -92,6 +92,53 @@
       }
     },
     "/api/accounts/{account_id}": {
+      "get": {
+        "summary": "Get Account",
+        "operationId": "getAccount",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "put": {
         "summary": "Update Account",
         "operationId": "updateAccount",
@@ -131,7 +178,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountErrors"
+                  "$ref": "#/components/schemas/FormErrors"
                 }
               }
             },
@@ -177,6 +224,202 @@
           "204": {
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/movement-options": {
+      "get": {
+        "summary": "Get Movement Options",
+        "operationId": "getMovementOptions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{account_id}/movements": {
+      "post": {
+        "summary": "Create Movement",
+        "operationId": "createMovement",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovementForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormErrors"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/movements/{movement_id}": {
+      "put": {
+        "summary": "Update Movement",
+        "operationId": "updateMovement",
+        "parameters": [
+          {
+            "name": "movement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Movement Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovementForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormErrors"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Movement",
+        "operationId": "deleteMovement",
+        "parameters": [
+          {
+            "name": "movement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Movement Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -193,23 +436,6 @@
   },
   "components": {
     "schemas": {
-      "AccountErrors": {
-        "properties": {
-          "errors": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Errors"
-          }
-        },
-        "type": "object",
-        "required": [
-          "errors"
-        ],
-        "title": "AccountErrors",
-        "description": "One message per wrong field."
-      },
       "AccountForm": {
         "properties": {
           "nickname": {
@@ -241,6 +467,35 @@
         "type": "object",
         "title": "AccountForm",
         "description": "What the user typed, unchecked. An empty text means the field was left blank."
+      },
+      "AccountPage": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountView"
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/MovementView"
+            },
+            "type": "array",
+            "title": "Upcoming"
+          },
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/MovementView"
+            },
+            "type": "array",
+            "title": "Movements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "upcoming",
+          "movements"
+        ],
+        "title": "AccountPage",
+        "description": "One account and its movements, in the order they are shown."
       },
       "AccountType": {
         "type": "string",
@@ -285,6 +540,13 @@
           "opening_date": {
             "type": "string",
             "title": "Opening Date"
+          },
+          "current_balance": {
+            "$ref": "#/components/schemas/BalanceView"
+          },
+          "movement_count": {
+            "type": "integer",
+            "title": "Movement Count"
           }
         },
         "type": "object",
@@ -297,10 +559,60 @@
           "typed_balance",
           "is_debt",
           "balance_meaning",
-          "opening_date"
+          "opening_date",
+          "current_balance",
+          "movement_count"
         ],
         "title": "AccountView",
         "description": "An account, ready to display."
+      },
+      "BalanceView": {
+        "properties": {
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "is_debt": {
+            "type": "boolean",
+            "title": "Is Debt"
+          },
+          "meaning": {
+            "type": "string",
+            "title": "Meaning"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "is_debt",
+          "meaning"
+        ],
+        "title": "BalanceView",
+        "description": "A balance, ready to display."
+      },
+      "Categories": {
+        "properties": {
+          "money_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Money Out"
+          },
+          "money_in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Money In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "money_out",
+          "money_in"
+        ],
+        "title": "Categories"
       },
       "Currency": {
         "type": "string",
@@ -309,6 +621,31 @@
           "USD"
         ],
         "title": "Currency"
+      },
+      "Direction": {
+        "type": "string",
+        "enum": [
+          "money_out",
+          "money_in"
+        ],
+        "title": "Direction"
+      },
+      "FormErrors": {
+        "properties": {
+          "errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "title": "FormErrors",
+        "description": "One message per wrong field."
       },
       "HTTPValidationError": {
         "properties": {
@@ -335,6 +672,107 @@
           "text"
         ],
         "title": "Message"
+      },
+      "MovementForm": {
+        "properties": {
+          "direction": {
+            "type": "string",
+            "title": "Direction",
+            "default": ""
+          },
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "default": ""
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "default": ""
+          },
+          "payee": {
+            "type": "string",
+            "title": "Payee",
+            "default": ""
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": ""
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "MovementForm",
+        "description": "What the user typed, unchecked. An empty text means the field was left blank."
+      },
+      "MovementOptions": {
+        "properties": {
+          "categories": {
+            "$ref": "#/components/schemas/Categories"
+          },
+          "payees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Payees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "categories",
+          "payees"
+        ],
+        "title": "MovementOptions",
+        "description": "What the movement form offers to choose from."
+      },
+      "MovementView": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "payee": {
+            "type": "string",
+            "title": "Payee"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "direction",
+          "date",
+          "amount",
+          "payee",
+          "category",
+          "note"
+        ],
+        "title": "MovementView",
+        "description": "A movement, ready to display and to fill in the edit form."
       },
       "ValidationError": {
         "properties": {

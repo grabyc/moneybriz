@@ -20,7 +20,7 @@ command goes back to a copy. A damaged data file stops the app with an explanati
 - **Build:** tests first, against empty stubs, then the backup, then the restore.
 - **Verify:** 154 pytest, 30 Vitest and 2 Playwright tests. Also tried the whole flow by
   hand with made-up data.
-- **Review:** [you: what you read, what you questioned, what was hard to follow]
+- **Review:** nothing
 
 ## Problems found before merge
 | Problem | How it was found | Response |

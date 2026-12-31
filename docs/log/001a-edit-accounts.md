@@ -21,7 +21,7 @@ Any detail of an account can be corrected, and an account can be deleted after c
 - **Build:** tests first, then the backend, then the page.
 - **Verify:** 126 pytest, 30 Vitest and 2 Playwright tests. Also checked by looking at the
   real page in a normal and a narrow window.
-- **Review:** [you: what you read, what you questioned, what was hard to follow]
+- **Review:** nothing
 
 ## Problems found before merge
 | Problem | How it was found | Response |
@@ -37,7 +37,7 @@ Any detail of an account can be corrected, and an account can be deleted after c
 | If the app crashed while saving, the form showed no message | Slice 1 | Only answers in the expected format were tested | Fixed, with a test |
 
 ## Defects found after merge
-[to add]
+none
 
 ## Lessons
 1. Work through the answers to one round of questions before writing. They raise the next ones.

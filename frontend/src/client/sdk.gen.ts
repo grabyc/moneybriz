@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAccountData, CreateAccountErrors, CreateAccountResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMessageData, GetMessageResponses, ListAccountsData, ListAccountsResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses } from './types.gen';
+import type { CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateMovementData, CreateMovementErrors, CreateMovementResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteMovementData, DeleteMovementErrors, DeleteMovementResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetMessageData, GetMessageResponses, GetMovementOptionsData, GetMovementOptionsResponses, ListAccountsData, ListAccountsResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateMovementData, UpdateMovementErrors, UpdateMovementResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -46,10 +46,49 @@ export const createAccount = <ThrowOnError extends boolean = false>(options: Opt
 export const deleteAccount = <ThrowOnError extends boolean = false>(options: Options<DeleteAccountData, ThrowOnError>): RequestResult<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError>({ url: '/api/accounts/{account_id}', ...options });
 
 /**
+ * Get Account
+ */
+export const getAccount = <ThrowOnError extends boolean = false>(options: Options<GetAccountData, ThrowOnError>): RequestResult<GetAccountResponses, GetAccountErrors, ThrowOnError> => (options.client ?? client).get<GetAccountResponses, GetAccountErrors, ThrowOnError>({ url: '/api/accounts/{account_id}', ...options });
+
+/**
  * Update Account
  */
 export const updateAccount = <ThrowOnError extends boolean = false>(options: Options<UpdateAccountData, ThrowOnError>): RequestResult<UpdateAccountResponses, UpdateAccountErrors, ThrowOnError> => (options.client ?? client).put<UpdateAccountResponses, UpdateAccountErrors, ThrowOnError>({
     url: '/api/accounts/{account_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Movement Options
+ */
+export const getMovementOptions = <ThrowOnError extends boolean = false>(options?: Options<GetMovementOptionsData, ThrowOnError>): RequestResult<GetMovementOptionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetMovementOptionsResponses, unknown, ThrowOnError>({ url: '/api/movement-options', ...options });
+
+/**
+ * Create Movement
+ */
+export const createMovement = <ThrowOnError extends boolean = false>(options: Options<CreateMovementData, ThrowOnError>): RequestResult<CreateMovementResponses, CreateMovementErrors, ThrowOnError> => (options.client ?? client).post<CreateMovementResponses, CreateMovementErrors, ThrowOnError>({
+    url: '/api/accounts/{account_id}/movements',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Movement
+ */
+export const deleteMovement = <ThrowOnError extends boolean = false>(options: Options<DeleteMovementData, ThrowOnError>): RequestResult<DeleteMovementResponses, DeleteMovementErrors, ThrowOnError> => (options.client ?? client).delete<DeleteMovementResponses, DeleteMovementErrors, ThrowOnError>({ url: '/api/movements/{movement_id}', ...options });
+
+/**
+ * Update Movement
+ */
+export const updateMovement = <ThrowOnError extends boolean = false>(options: Options<UpdateMovementData, ThrowOnError>): RequestResult<UpdateMovementResponses, UpdateMovementErrors, ThrowOnError> => (options.client ?? client).put<UpdateMovementResponses, UpdateMovementErrors, ThrowOnError>({
+    url: '/api/movements/{movement_id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

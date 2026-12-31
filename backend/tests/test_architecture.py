@@ -26,7 +26,11 @@ def imported_modules(file: Path) -> set[str]:
 
 @pytest.mark.parametrize(
     ("file", "own_modules"),
-    [("money.py", set()), ("accounts.py", {"moneybriz.money"})],
+    [
+        ("money.py", set()),
+        ("accounts.py", {"moneybriz.money"}),
+        ("movements.py", {"moneybriz.accounts", "moneybriz.money"}),
+    ],
 )
 def test_rules_do_not_use_web_or_database_code(file: str, own_modules: set[str]):
     not_allowed = {
