@@ -87,57 +87,63 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
 
   return (
     <form ref={form} onSubmit={save} noValidate className="grid gap-5">
-      <fieldset className="grid gap-2" aria-describedby="direction-error">
-        <legend className="mb-2 text-sm font-medium">Direction</legend>
-        <div className="flex gap-6">
-          <Choice
-            name="direction"
-            value="money_out"
-            label="Money out"
-            initial={movement?.direction}
-            onChoose={() => chooseDirection('money_out')}
-          />
-          <Choice
-            name="direction"
-            value="money_in"
-            label="Money in"
-            initial={movement?.direction}
-            onChoose={() => chooseDirection('money_in')}
-          />
-        </div>
-        <FieldError field="direction" errors={errors} />
-      </fieldset>
+      {movement?.reconciled ? (
+        <LockedFields movement={movement} errors={errors} />
+      ) : (
+        <>
+          <fieldset className="grid gap-2" aria-describedby="direction-error">
+            <legend className="mb-2 text-sm font-medium">Direction</legend>
+            <div className="flex gap-6">
+              <Choice
+                name="direction"
+                value="money_out"
+                label="Money out"
+                initial={movement?.direction}
+                onChoose={() => chooseDirection('money_out')}
+              />
+              <Choice
+                name="direction"
+                value="money_in"
+                label="Money in"
+                initial={movement?.direction}
+                onChoose={() => chooseDirection('money_in')}
+              />
+            </div>
+            <FieldError field="direction" errors={errors} />
+          </fieldset>
 
-      <div className="grid gap-2">
-        <Label htmlFor="date">Date</Label>
-        <DateField
-          id="date"
-          name="date"
-          initial={movement?.date}
-          yearsAhead={5}
-          {...describe('date')}
-        />
-        <p id="date-help" className="text-sm text-muted-foreground">
-          After the opening date, {account.opening_date}. That day is already in the opening balance.
-          A future movement counts from its date.
-        </p>
-        <FieldError field="date" errors={errors} />
-      </div>
+          <div className="grid gap-2">
+            <Label htmlFor="date">Date</Label>
+            <DateField
+              id="date"
+              name="date"
+              initial={movement?.date}
+              yearsAhead={5}
+              {...describe('date')}
+            />
+            <p id="date-help" className="text-sm text-muted-foreground">
+              After the opening date, {account.opening_date}. That day is already in the opening balance.
+              A future movement counts from its date.
+            </p>
+            <FieldError field="date" errors={errors} />
+          </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor="amount">Amount</Label>
-        <Input
-          id="amount"
-          name="amount"
-          autoComplete="off"
-          defaultValue={movement?.amount}
-          {...describe('amount')}
-        />
-        <p id="amount-help" className="text-sm text-muted-foreground">
-          In {account.currency}, without a sign. Example: 150.000,50
-        </p>
-        <FieldError field="amount" errors={errors} />
-      </div>
+          <div className="grid gap-2">
+            <Label htmlFor="amount">Amount</Label>
+            <Input
+              id="amount"
+              name="amount"
+              autoComplete="off"
+              defaultValue={movement?.amount}
+              {...describe('amount')}
+            />
+            <p id="amount-help" className="text-sm text-muted-foreground">
+              In {account.currency}, without a sign. Example: 150.000,50
+            </p>
+            <FieldError field="amount" errors={errors} />
+          </div>
+        </>
+      )}
 
       <div className="grid gap-2">
         <Label htmlFor="payee">Payee</Label>
@@ -201,5 +207,32 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
         {saving ? 'Saving…' : movement ? 'Save changes' : 'Save movement'}
       </Button>
     </form>
+  )
+}
+
+type LockedProps = { movement: MovementView; errors: Record<string, string> }
+
+// What the bank confirmed: shown as text, and sent through hidden inputs. Works as in AccountForm.
+function LockedFields({ movement, errors }: LockedProps) {
+  const direction = movement.direction === 'money_out' ? 'Money out' : 'Money in'
+
+  return (
+    <div className="grid gap-2 text-sm">
+      <p className="font-medium">Direction, date and amount</p>
+      <p>
+        {direction}, {movement.date}, {movement.amount}
+      </p>
+      <p className="text-muted-foreground">
+        These can't change while the movement is reconciled. Untick it in the list first.
+      </p>
+      <div>
+        {(['direction', 'date', 'amount'] as const).map((field) => (
+          <div key={field}>
+            <input type="hidden" name={field} value={movement[field]} />
+            <FieldError field={field} errors={errors} />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }

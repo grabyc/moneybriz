@@ -416,6 +416,85 @@
           "204": {
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/movements/{movement_id}/reconciled": {
+      "put": {
+        "summary": "Set Reconciled",
+        "operationId": "setReconciled",
+        "parameters": [
+          {
+            "name": "movement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Movement Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconciledMark"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -727,6 +806,10 @@
             "type": "string",
             "title": "Note"
           },
+          "reconciled": {
+            "type": "boolean",
+            "title": "Reconciled"
+          },
           "balance": {
             "$ref": "#/components/schemas/BalanceView"
           }
@@ -740,6 +823,7 @@
           "payee",
           "category",
           "note",
+          "reconciled",
           "balance"
         ],
         "title": "ListedMovement",
@@ -844,6 +928,10 @@
           "note": {
             "type": "string",
             "title": "Note"
+          },
+          "reconciled": {
+            "type": "boolean",
+            "title": "Reconciled"
           }
         },
         "type": "object",
@@ -854,10 +942,24 @@
           "amount",
           "payee",
           "category",
-          "note"
+          "note",
+          "reconciled"
         ],
         "title": "MovementView",
         "description": "A movement, ready to display and to fill in the edit form."
+      },
+      "ReconciledMark": {
+        "properties": {
+          "reconciled": {
+            "type": "boolean",
+            "title": "Reconciled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reconciled"
+        ],
+        "title": "ReconciledMark"
       },
       "ValidationError": {
         "properties": {

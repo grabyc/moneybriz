@@ -92,6 +92,42 @@ test('adds, edits and deletes movements with the keyboard', async ({ page, reque
   await page.goForward()
   await expect(page.getByRole('heading', { name: 'Daily bank' })).toBeVisible()
 
+  // Reconcile, and keep it after a reload. The focus stays on the checkbox.
+  const reconciled = page.getByRole('checkbox', { name: /^Reconciled: Corner shop/ })
+  const questionToDelete = page.getByRole('alertdialog')
+  await reconciled.focus()
+  await press('Space')
+  await expect(reconciled).toBeChecked()
+  await expect(reconciled).toBeFocused()
+  await expect(reconciled).toHaveAttribute('aria-busy', 'false') // Saved.
+  await page.reload()
+  await expect(reconciled).toBeChecked()
+  await expect(balance).toContainText('79.999,50')
+
+  // While reconciled, the amount is locked and the movement isn't deleted.
+  await reconciled.focus()
+  await press('Tab')
+  await press('Enter')
+  const locked = page.getByRole('dialog', { name: 'Edit movement' })
+  await expect(locked).toContainText('Money out, 05/12/2026, 20.000,50')
+  await expect(locked.getByLabel('Amount')).toHaveCount(0)
+  await locked.getByRole('button', { name: 'Delete movement' }).focus()
+  await press('Enter')
+  await press('Tab')
+  await press('Enter')
+  await expect(questionToDelete).toContainText('This movement is reconciled.')
+  await press('Escape')
+  await expect(questionToDelete).toBeHidden()
+  await press('Escape')
+  await expect(locked).toBeHidden()
+
+  // Untick.
+  await reconciled.focus()
+  await press('Space')
+  await expect(reconciled).not.toBeChecked()
+  await expect(reconciled).toBeFocused()
+  await expect(reconciled).toHaveAttribute('aria-busy', 'false') // Saved.
+
   // Edit.
   const edit = page.getByRole('button', { name: /^Edit Corner shop/ })
   const editing = page.getByRole('dialog', { name: 'Edit movement' })
@@ -119,4 +155,42 @@ test('adds, edits and deletes movements with the keyboard', async ({ page, reque
   await expect(add).toBeFocused()
   await expect(balance).toContainText('100.000,00')
   await expect(balanceAfter('Upcoming')).toContainText('99.000,00')
+})
+
+test('shows the message in view when a mark at the end of a long list is not saved', async ({
+  page,
+  request,
+}) => {
+  const created = await request.post('/api/accounts', {
+    data: {
+      nickname: 'Long list',
+      type: 'savings',
+      currency: 'ARS',
+      opening_balance: '100.000',
+      opening_date: '01/12/2026',
+    },
+  })
+  const { id } = await created.json()
+  for (let number = 1; number <= 20; number++) {
+    const added = await request.post(`/api/accounts/${id}/movements`, {
+      data: {
+        direction: 'money_out',
+        date: '05/12/2026',
+        amount: '100',
+        payee: `Shop ${number}`,
+        category: 'Other',
+      },
+    })
+    expect(added.status()).toBe(201)
+  }
+
+  // The first one added is at the end of the list.
+  await page.goto(`/#/accounts/${id}`)
+  const last = page.getByRole('checkbox', { name: 'Reconciled: Shop 1,' })
+  await page.route('**/reconciled', (route) => route.abort())
+  await last.click()
+  await expect(page.getByRole('heading', { name: 'Long list' })).not.toBeInViewport()
+  await expect(page.getByRole('alert')).toBeInViewport()
+  await expect(last).toBeInViewport()
+  await expect(last).not.toBeChecked()
 })

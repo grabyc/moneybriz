@@ -6,7 +6,7 @@ from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import BigInteger, event
+from sqlalchemy import BigInteger, Engine, event, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Session, SQLModel, create_engine, select
@@ -21,6 +21,10 @@ class AccountGone(Exception):
 
 class MovementGone(Exception):
     """The movement was deleted, maybe in another tab."""
+
+
+class MovementReconciled(Exception):
+    """The movement can't be deleted until its mark is removed."""
 
 
 class AccountHasMovements(Exception):
@@ -58,6 +62,8 @@ class Movement(SQLModel, table=True):
     payee: str
     category: str
     note: str
+    # The default is in the database too, as in _update_old_tables, so both ways give equal tables.
+    reconciled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
 
 
 class AccountStore:
@@ -73,6 +79,7 @@ class AccountStore:
         event.listen(self.engine, "connect", _turn_on_foreign_keys)
         # Adds the tables that are missing and leaves the others as they are.
         SQLModel.metadata.create_all(self.engine)
+        _update_old_tables(self.engine)
 
     def all(self) -> list[Account]:
         with Session(self.engine) as session:
@@ -126,22 +133,36 @@ class AccountStore:
             new = check(account.opening_date)
             return _save_movement(session, Movement(account_id=account_id, **asdict(new)))
 
-    def update_movement(self, movement_id: int, check: Callable[[date], NewMovement]) -> Movement:
+    def update_movement(
+        self, movement_id: int, check: Callable[[date, Movement | None], NewMovement]
+    ) -> Movement:
+        """The check also receives the saved movement if it is reconciled."""
         with self._reserved() as session:
-            movement = session.get(Movement, movement_id)
-            if movement is None:
-                raise MovementGone
-            new = check(_get_account(session, movement.account_id).opening_date)
+            movement = _get_movement(session, movement_id)
+            opening_date = _get_account(session, movement.account_id).opening_date
+            new = check(opening_date, movement if movement.reconciled else None)
             movement.sqlmodel_update(asdict(new))
+            return _save_movement(session, movement)
+
+    def set_reconciled(
+        self, movement_id: int, reconciled: bool, check: Callable[[date], None]
+    ) -> Movement:
+        with self._reserved() as session:
+            movement = _get_movement(session, movement_id)
+            check(movement.date)
+            movement.reconciled = reconciled
             return _save_movement(session, movement)
 
     def delete_movement(self, movement_id: int) -> None:
         """Deleting a movement that is already gone is not an error."""
-        with Session(self.engine) as session:
+        with self._reserved() as session:
             movement = session.get(Movement, movement_id)
-            if movement is not None:
-                session.delete(movement)
-                session.commit()
+            if movement is None:
+                return
+            if movement.reconciled:
+                raise MovementReconciled
+            session.delete(movement)
+            session.commit()
 
     @contextmanager
     def _reserved(self) -> Iterator[Session]:
@@ -165,11 +186,30 @@ def _turn_on_foreign_keys(connection, _record) -> None:
     connection.execute("PRAGMA foreign_keys = ON")
 
 
+def _update_old_tables(engine: Engine) -> None:
+    """Add what a data file from an older version lacks. Any crash leaves the file as it was."""
+    with engine.connect() as connection:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+        columns = connection.exec_driver_sql("PRAGMA table_info(movement)").all()
+        if "reconciled" not in [column.name for column in columns]:
+            connection.exec_driver_sql(
+                "ALTER TABLE movement ADD COLUMN reconciled BOOLEAN DEFAULT 0 NOT NULL"
+            )
+        connection.commit()
+
+
 def _get_account(session: Session, account_id: int) -> Account:
     account = session.get(Account, account_id)
     if account is None:
         raise AccountGone
     return account
+
+
+def _get_movement(session: Session, movement_id: int) -> Movement:
+    movement = session.get(Movement, movement_id)
+    if movement is None:
+        raise MovementGone
+    return movement
 
 
 def _movements(session: Session, account_id: int | None) -> list[Movement]:

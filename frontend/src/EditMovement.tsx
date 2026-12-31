@@ -56,7 +56,11 @@ export default function EditMovement({ movement, account, options, onSaved, onDe
       >
         <DialogHeader>
           <DialogTitle>Edit movement</DialogTitle>
-          <DialogDescription>Change any detail, or delete the movement.</DialogDescription>
+          <DialogDescription>
+            {movement.reconciled
+              ? 'Change the payee, category or note.'
+              : 'Change any detail, or delete the movement.'}
+          </DialogDescription>
         </DialogHeader>
         <MovementForm movement={movement} account={account} options={options} onSaved={saved} />
         <DeleteQuestion

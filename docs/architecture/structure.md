@@ -125,8 +125,8 @@ flowchart TB
 
 - **Two pages, one program.** `App` reads the end of the address: `#/accounts/3` is account 3, and anything else is the list. The part after `#` never reaches the backend.
 - **Left out of the diagram:**
-  - The generated `client/`. The two pages use it to load, the two forms to save, and the two edit dialogs to delete.
-  - Small shared pieces: `Balance`, `Choice`, `FieldError` and `typeNames.ts`.
+  - The generated `client/`. The two pages use it to load, the two forms and `ReconciledBox` to save, and the two edit dialogs to delete.
+  - Small shared pieces: `Balance`, `Choice`, `FieldError`, `ReconciledBox` and `typeNames.ts`.
   - The buttons, dialogs and fields in `components/ui/`, which came from shadcn/ui.
 - **State:** `AccountsPage` holds the list with its totals, and `AccountPage` holds one account with its movements. After any change they ask the API again, so the page never guesses what was saved.
 - **The one calculation here:** `DateField` reads the typed date to open the calendar in the right month. The backend still decides whether the date is valid.
@@ -144,7 +144,8 @@ The [frontend guide](../guides/frontend.md#3-reading-the-pages-code) explains th
 | `DELETE /api/accounts/{account_id}` | Deletes an account, or does nothing if it is already gone | 204, or 409 if it has movements |
 | `POST /api/accounts/{account_id}/movements` | Adds a movement | 201, 400, or 404 if the account no longer exists |
 | `PUT /api/movements/{movement_id}` | Changes a movement | 200, 400, or 404 |
-| `DELETE /api/movements/{movement_id}` | Deletes a movement, or does nothing if it is already gone | 204 |
+| `PUT /api/movements/{movement_id}/reconciled` | Marks a movement as reconciled, or removes the mark | 200, 404, or 409 if it is upcoming |
+| `DELETE /api/movements/{movement_id}` | Deletes a movement, or does nothing if it is already gone | 204, or 409 if it is reconciled |
 | `GET /api/movement-options` | Lists the categories and the payees used before | 200 |
 | `GET /api/message` | Says that the app is running. The end-to-end tests wait for it | 200 |
 
@@ -181,6 +182,7 @@ erDiagram
         VARCHAR payee "Who was paid, or who paid"
         VARCHAR category "One from the list for its direction"
         VARCHAR note "Empty if there is none"
+        BOOLEAN reconciled "Checked against the bank's statement"
     }
 ```
 
@@ -189,6 +191,7 @@ erDiagram
 - **`nickname_key`** is the nickname in a form that ignores capitals. It is unique, so the database itself refuses a duplicate.
 - **The database doesn't check `type`, `currency`, `direction` or `category`.** The rules do, before anything is saved.
 - **No balance is stored,** neither the current one nor the one after each movement. They are calculated each time from the opening balance and the movements, so they can't disagree with them.
+- **A reconciled movement is partly locked.** The rules refuse a new direction, date or amount, and `storage.py` refuses to delete it. An upcoming movement can't be marked.
 - **The database refuses to delete an account that has movements.** The app checks first, to explain why. SQLite needs `PRAGMA foreign_keys = ON` for this, on each connection.
 
-Both tables are defined in `backend/src/moneybriz/storage.py`. A missing table is added when the app starts, but nothing updates a table that already exists: see [known gaps](quality-and-risks.md#4-known-gaps-and-technical-debt).
+Both tables are defined in `backend/src/moneybriz/storage.py`. When the app starts, it adds a missing table, and the `reconciled` column if the data file is from before it existed. See [Starting the app](runtime.md#1-starting-the-app).

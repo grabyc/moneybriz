@@ -21,6 +21,7 @@ What every part must respect, how quality is checked, and what is not solved yet
 | Something typed is wrong | One message per field, all at once. Nothing is saved |
 | The account or movement was deleted meanwhile | A message that it no longer exists |
 | An account with movements is deleted | Refused, saying how many movements it has |
+| A reconciled movement is deleted, or its direction, date or amount changes | Refused, saying to untick it first |
 | The app isn't running | The page says so, and keeps what was typed |
 | The data is damaged, or the copy fails | The app doesn't start, and the terminal explains how to restore |
 
@@ -85,7 +86,7 @@ The [brief](../product-brief-moneybriz.md#10-main-risks) lists the product risks
 
 | Gap | Why it matters | When to decide |
 |---|---|---|
-| Nothing updates a table that already exists. New tables are added by themselves | If a later slice changes a table, the app could fail to open real data or an old copy | Before the first change to an existing table |
+| Old tables are updated by a short check for one column, not by a numbered list of changes | With several changes, or one that converts data, the checks would become hard to follow | Before a change that does more than add a column |
 | `backup.py` counts only accounts | The list of copies doesn't say how many movements each one has | Not planned |
 | If two tabs edit the same account, the last save wins | A change can be lost without a warning | If it happens in real use |
 | FastAPI's `/docs` and `/redoc` load files from the internet | A local app contacts outside services when a developer opens them | Not planned |

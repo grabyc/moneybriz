@@ -26,6 +26,8 @@ from moneybriz.movements import (
     CATEGORIES,
     Direction,
     InvalidMovement,
+    StillUpcoming,
+    check_mark,
     current_balance,
     distinct_payees,
     is_upcoming,
@@ -39,9 +41,11 @@ from moneybriz.storage import (
     AccountStore,
     Movement,
     MovementGone,
+    MovementReconciled,
 )
 
 ACCOUNT_GONE = "This account no longer exists."
+MOVEMENT_GONE = "This movement no longer exists."
 
 
 class Message(BaseModel):
@@ -67,6 +71,10 @@ class MovementForm(BaseModel):
     payee: str = ""
     category: str = ""
     note: str = ""
+
+
+class ReconciledMark(BaseModel):
+    reconciled: bool
 
 
 class FormErrors(BaseModel):
@@ -123,6 +131,7 @@ class MovementView(BaseModel):
     payee: str
     category: str
     note: str
+    reconciled: bool
 
 
 class ListedMovement(MovementView):
@@ -218,6 +227,7 @@ def movement_view(movement: Movement) -> MovementView:
         payee=movement.payee,
         category=movement.category,
         note=movement.note,
+        reconciled=movement.reconciled,
     )
 
 
@@ -366,17 +376,44 @@ def create_app(
         try:
             movement = store.update_movement(
                 movement_id,
-                lambda opening_date: read_movement(form.model_dump(), today(), opening_date),
+                lambda opening_date, reconciled: read_movement(
+                    form.model_dump(), today(), opening_date, reconciled
+                ),
             )
             return movement_view(movement)
         except InvalidMovement as invalid:
             return invalid_form(invalid)
         except MovementGone:
-            return message("This movement no longer exists.", 404)
+            return message(MOVEMENT_GONE, 404)
 
-    @app.delete("/api/movements/{movement_id}", operation_id="deleteMovement", status_code=204)
-    def delete_movement(movement_id: int) -> None:
-        store.delete_movement(movement_id)
+    @app.put(
+        "/api/movements/{movement_id}/reconciled",
+        operation_id="setReconciled",
+        response_model=MovementView,
+        responses={404: {"model": Message}, 409: {"model": Message}},
+    )
+    def set_reconciled(movement_id: int, mark: ReconciledMark):
+        try:
+            movement = store.set_reconciled(
+                movement_id, mark.reconciled, lambda day: check_mark(mark.reconciled, day, today())
+            )
+            return movement_view(movement)
+        except StillUpcoming:
+            return message("An upcoming movement can't be reconciled yet.", 409)
+        except MovementGone:
+            return message(MOVEMENT_GONE, 404)
+
+    @app.delete(
+        "/api/movements/{movement_id}",
+        operation_id="deleteMovement",
+        status_code=204,
+        responses={409: {"model": Message}},
+    )
+    def delete_movement(movement_id: int):
+        try:
+            store.delete_movement(movement_id)
+        except MovementReconciled:
+            return message("This movement is reconciled. Untick Reconciled first.", 409)
 
     # Mounted last: "/" matches every path, so API routes must come first.
     if dist_dir is not None:

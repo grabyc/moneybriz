@@ -222,6 +222,10 @@ export type ListedMovement = {
      * Note
      */
     note: string;
+    /**
+     * Reconciled
+     */
+    reconciled: boolean;
     balance: BalanceView;
 };
 
@@ -311,6 +315,20 @@ export type MovementView = {
      * Note
      */
     note: string;
+    /**
+     * Reconciled
+     */
+    reconciled: boolean;
+};
+
+/**
+ * ReconciledMark
+ */
+export type ReconciledMark = {
+    /**
+     * Reconciled
+     */
+    reconciled: boolean;
 };
 
 /**
@@ -576,6 +594,10 @@ export type DeleteMovementData = {
 
 export type DeleteMovementErrors = {
     /**
+     * Conflict
+     */
+    409: Message;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -629,3 +651,41 @@ export type UpdateMovementResponses = {
 };
 
 export type UpdateMovementResponse = UpdateMovementResponses[keyof UpdateMovementResponses];
+
+export type SetReconciledData = {
+    body: ReconciledMark;
+    path: {
+        /**
+         * Movement Id
+         */
+        movement_id: number;
+    };
+    query?: never;
+    url: '/api/movements/{movement_id}/reconciled';
+};
+
+export type SetReconciledErrors = {
+    /**
+     * Not Found
+     */
+    404: Message;
+    /**
+     * Conflict
+     */
+    409: Message;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetReconciledError = SetReconciledErrors[keyof SetReconciledErrors];
+
+export type SetReconciledResponses = {
+    /**
+     * Successful Response
+     */
+    200: MovementView;
+};
+
+export type SetReconciledResponse = SetReconciledResponses[keyof SetReconciledResponses];

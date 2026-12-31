@@ -15,18 +15,21 @@ flowchart TB
     start(["Python starts"]) --> lock{"Is the data<br>already in use?"}
     lock -->|yes| running["Stop: MoneyBriz<br>is already running"]
     lock -->|"no, reserve it"| exists{"Is there<br>a data file?"}
-    exists -->|no| serve
+    exists -->|no| update
     exists -->|yes| healthy{"Is it readable?"}
     healthy -->|no| damaged["Stop: explain, and name<br>the restore command"]
     healthy -->|yes| needed{"Is there a copy from today,<br>or has nothing changed?"}
-    needed -->|yes| serve
+    needed -->|yes| update
     needed -->|no| copy{"Make a copy.<br>Did it work?"}
     copy -->|no| damaged
-    copy -->|"yes, keep the newest 5"| serve(["Serve the page<br>on 127.0.0.1:8000"])
+    copy -->|"yes, keep the newest 5"| update["Add the tables or columns<br>that are missing"]
+    update --> serve(["Serve the page<br>on 127.0.0.1:8000"])
 ```
 
 - **The lock** is held until the app stops. The operating system releases it even after a crash, so it can't get stuck.
 - **The copy is made before the app serves the page,** so the data can't change halfway through.
+- **A data file from an older version is updated in one step.** SQLite completes it or undoes it, so a crash leaves the file as it was and the next start tries again. A restored older copy is updated the same way.
+- **The update doesn't make a copy of its own.** If today's copy already exists, changes made after it are only in the data file.
 - **If there is no data file but there are copies,** the app starts empty, and the terminal explains how to go back to a copy.
 
 ## 2. Saving an account

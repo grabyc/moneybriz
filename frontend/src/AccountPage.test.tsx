@@ -7,6 +7,7 @@ import {
   getAccount,
   getMovementOptions,
   listAccounts,
+  setReconciled,
   updateMovement,
   type AccountPage,
   type AccountView,
@@ -19,6 +20,7 @@ vi.mock('@/client', () => ({
   getAccount: vi.fn(),
   getMovementOptions: vi.fn(),
   listAccounts: vi.fn(),
+  setReconciled: vi.fn(),
   updateMovement: vi.fn(),
 }))
 
@@ -43,6 +45,7 @@ const clothing: ListedMovement = {
   payee: 'Shoe shop',
   category: 'Clothing',
   note: 'First installment',
+  reconciled: false,
   balance: { amount: '-90.000,00', is_debt: true, meaning: 'owed' },
 }
 const refund: ListedMovement = {
@@ -53,6 +56,7 @@ const refund: ListedMovement = {
   payee: 'Shoe shop',
   category: 'Refund',
   note: '',
+  reconciled: true,
   balance: { amount: '-86.000,00', is_debt: true, meaning: 'owed' },
 }
 const installment: ListedMovement = {
@@ -152,7 +156,7 @@ test('shows upcoming movements apart, and each one in the column for its directi
   expect(cells(upcoming.getAllByRole('row')[1])[0]).toBe('20/01/2027')
 
   const headings = movements.getAllByRole('columnheader').map((cell) => cell.textContent)
-  expect(headings).toEqual(['Date', 'Payee', 'Money out', 'Money in', 'Balance', 'Actions'])
+  expect(headings).toEqual(['Date', 'Payee', 'Money out', 'Money in', 'Balance', 'Reconciled', 'Actions'])
   // The backend decides the order, so the page must keep it.
   const [, first, second] = movements.getAllByRole('row')
   expect(cells(first)).toEqual(['08/01/2027', 'Shoe shopRefund', '', '4.000,00'])
@@ -181,6 +185,62 @@ test('shows the balance after each movement, in both tables', async () => {
     expect(balance.className.includes('text-red-700')).toBe(meaning === 'owed')
     expect(within(balance).getByText(meaning).className).toBe('sr-only')
   }
+})
+
+// Reconciling
+
+const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement
+const REFUND_BOX = 'Reconciled: Shoe shop, 08/01/2027, 4.000,00'
+const CLOTHING_BOX = 'Reconciled: Shoe shop, 05/01/2027, 10.000,00'
+
+test('shows which movements are reconciled, but not for upcoming ones', async () => {
+  open('#/accounts/7')
+  const upcoming = within(await screen.findByRole('region', { name: 'Upcoming' }))
+
+  expect(box(REFUND_BOX).checked).toBe(true)
+  expect(box(CLOTHING_BOX).checked).toBe(false)
+  expect(upcoming.queryByRole('checkbox')).toBeNull()
+  expect(upcoming.queryByRole('columnheader', { name: 'Reconciled' })).toBeNull()
+})
+
+test.each([
+  [CLOTHING_BOX, 1, true],
+  [REFUND_BOX, 2, false],
+])('saves the mark with one click (%s)', async (name, id, reconciled) => {
+  vi.mocked(setReconciled).mockResolvedValue({ data: {} } as never)
+  open('#/accounts/7')
+  await screen.findByRole('region', { name: 'Movements' })
+  const changed = [refund, clothing].map((m) => (m.id === id ? { ...m, reconciled } : m))
+  pageReturns({ ...full, movements: changed })
+  fireEvent.click(box(name))
+
+  // It changes at once, without waiting for the answer.
+  expect(box(name).checked).toBe(reconciled)
+  await waitFor(() => expect(getAccount).toHaveBeenCalledTimes(2))
+  expect(setReconciled).toHaveBeenCalledTimes(1)
+  expect(setReconciled).toHaveBeenCalledWith({
+    path: { movement_id: id },
+    body: { reconciled },
+  })
+  expect(box(name).checked).toBe(reconciled)
+})
+
+test.each([
+  [{ text: 'This movement no longer exists.' }, 'This movement no longer exists.'],
+  [OFFLINE, 'Could not save the mark. Check that MoneyBriz is running, then try again.'],
+])('goes back to the saved value with a message when the mark is not saved (%#)', async (error, text) => {
+  vi.mocked(setReconciled).mockResolvedValue({ error } as never)
+  open('#/accounts/7')
+  await screen.findByRole('region', { name: 'Movements' })
+  fireEvent.click(box(CLOTHING_BOX))
+
+  expect((await screen.findByRole('alert')).textContent).toBe(text)
+  expect(box(CLOTHING_BOX).checked).toBe(false)
+
+  // The message goes away once it works.
+  vi.mocked(setReconciled).mockResolvedValue({ data: {} } as never)
+  fireEvent.click(box(CLOTHING_BOX))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })
 
 test('invites to add the first movement when there are none', async () => {
@@ -403,6 +463,37 @@ test('fills in the edit form and saves the change', async () => {
     },
   })
   expect(getAccount).toHaveBeenCalledTimes(2)
+})
+
+test('shows the locked fields of a reconciled movement as text, and still sends them', async () => {
+  vi.mocked(updateMovement).mockResolvedValue({ data: refund } as never)
+  open('#/accounts/7')
+  const form = await openEdit('Shoe shop, 08/01/2027, 4.000,00')
+
+  expect(form.getByText('Change the payee, category or note.')).toBeTruthy()
+  expect(form.getByText('Money in, 08/01/2027, 4.000,00')).toBeTruthy()
+  expect(
+    form.getByText("These can't change while the movement is reconciled. Untick it in the list first."),
+  ).toBeTruthy()
+  expect(form.queryByRole('radio')).toBeNull()
+  expect(form.queryByLabelText('Date')).toBeNull()
+  expect(form.queryByLabelText('Amount')).toBeNull()
+  expect(optionsOf(form.getByLabelText('Category'))).toEqual(['Choose a category', 'Salary', 'Refund'])
+
+  type(form.getByLabelText('Note (optional)'), 'Checked')
+  fireEvent.click(form.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(updateMovement).toHaveBeenCalledWith({
+    path: { movement_id: 2 },
+    body: {
+      direction: 'money_in',
+      date: '08/01/2027',
+      amount: '4.000,00',
+      payee: 'Shoe shop',
+      category: 'Refund',
+      note: 'Checked',
+    },
+  })
 })
 
 test('says that a movement deleted in another tab no longer exists', async () => {
