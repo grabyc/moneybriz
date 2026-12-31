@@ -15,7 +15,7 @@ flowchart TB
     person["<b>Household member</b>"]
 
     subgraph computer["Household computer"]
-        page["<b>Page</b><br>React, in the browser<br>Shows accounts and sends what was typed"]
+        page["<b>Page</b><br>React, in the browser<br>Shows accounts and movements,<br>and sends what was typed"]
         backend["<b>Backend</b><br>Python, FastAPI<br>Checks, calculates and saves"]
         restore["<b>Restore command</b><br>Python, in the terminal<br>Goes back to a copy"]
         data[("<b>Data file</b><br>SQLite<br>data/moneybriz.db")]
@@ -85,28 +85,50 @@ An arrow means "uses". These files are in `frontend/src/`.
 ```mermaid
 flowchart TB
     main["<b>main.tsx</b><br>Starts React"]
-    app["<b>App</b><br>Loads the accounts"]
-    list["<b>AccountList</b><br>One table per currency"]
-    edit["<b>EditAccount</b><br>Edit dialog of a row"]
-    delete["<b>DeleteAccount</b><br>Asks, then deletes"]
-    form["<b>AccountForm</b><br>Adds or edits"]
-    date["<b>DateField</b><br>Date and calendar"]
-    client["<b>client/</b><br>Generated from the API"]
+    app["<b>App</b><br>Chooses the page from the address"]
+
+    subgraph accounts["Accounts"]
+        accountsPage["<b>AccountsPage</b><br>Loads the accounts"]
+        list["<b>AccountList</b><br>One table per currency"]
+        edit["<b>EditAccount</b><br>Edit dialog of a row"]
+        form["<b>AccountForm</b><br>Adds or edits"]
+    end
+
+    subgraph movements["Movements"]
+        accountPage["<b>AccountPage</b><br>Loads one account"]
+        movementList["<b>MovementList</b><br>One table of movements"]
+        editMovement["<b>EditMovement</b><br>Edit dialog of a row"]
+        movementForm["<b>MovementForm</b><br>Adds or edits"]
+    end
+
+    subgraph shared["Shared"]
+        delete["<b>DeleteQuestion</b><br>Asks, then deletes"]
+        date["<b>DateField</b><br>Date and calendar"]
+    end
 
     main --> app
-    app --> list
-    app --> form
+    app --> accountsPage
+    app --> accountPage
+    accountsPage --> list
+    accountsPage --> form
     list --> edit
     edit --> form
     edit --> delete
     form --> date
-    app -->|list| client
-    form -->|"create, update"| client
-    delete -->|delete| client
+    accountPage --> movementList
+    accountPage --> movementForm
+    movementList --> editMovement
+    editMovement --> movementForm
+    editMovement --> delete
+    movementForm --> date
 ```
 
-- **Left out of the diagram:** all these components except `main.tsx` also use the buttons, dialogs and fields in `components/ui/`, which came from shadcn/ui. `AccountList` and `EditAccount` use the client only for its types.
-- **State:** `App` holds the list of accounts. After any change it asks the API for the list again, so the page never guesses what was saved.
+- **Two pages, one program.** `App` reads the end of the address: `#/accounts/3` is account 3, and anything else is the list. The part after `#` never reaches the backend.
+- **Left out of the diagram:**
+  - The generated `client/`. The two pages use it to load, the two forms to save, and the two edit dialogs to delete.
+  - Small shared pieces: `Balance`, `Choice`, `FieldError` and `typeNames.ts`.
+  - The buttons, dialogs and fields in `components/ui/`, which came from shadcn/ui.
+- **State:** `AccountsPage` holds the list, and `AccountPage` holds one account with its movements. After any change they ask the API again, so the page never guesses what was saved.
 - **The one calculation here:** `DateField` reads the typed date to open the calendar in the right month. The backend still decides whether the date is valid.
 
 The [frontend guide](../guides/frontend.md#3-reading-the-pages-code) explains the code.
@@ -125,8 +147,6 @@ The [frontend guide](../guides/frontend.md#3-reading-the-pages-code) explains th
 | `DELETE /api/movements/{movement_id}` | Deletes a movement, or does nothing if it is already gone | 204 |
 | `GET /api/movement-options` | Lists the categories and the payees used before | 200 |
 | `GET /api/message` | Says that the app is running. The end-to-end tests wait for it | 200 |
-
-The page doesn't use the movement requests yet. They arrive with the second part of slice 2a.
 
 A request that doesn't have the expected shape gets FastAPI's own 422 answer. The page never sends one.
 

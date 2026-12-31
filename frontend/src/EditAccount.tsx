@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import AccountForm from './AccountForm'
-import DeleteAccount from './DeleteAccount'
-import type { AccountView } from '@/client'
+import DeleteQuestion from './DeleteQuestion'
+import { deleteAccount, type AccountView } from '@/client'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -53,7 +53,12 @@ export default function EditAccount({ account, onSaved, onDeleted }: Props) {
           <DialogDescription>Change any detail, or delete the account.</DialogDescription>
         </DialogHeader>
         <AccountForm account={account} onSaved={saved} />
-        <DeleteAccount account={account} onDeleted={accountDeleted} />
+        <DeleteQuestion
+          kind="account"
+          name={account.nickname}
+          remove={() => deleteAccount({ path: { account_id: account.id } })}
+          onDeleted={accountDeleted}
+        />
       </DialogContent>
     </Dialog>
   )

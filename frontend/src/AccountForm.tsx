@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import Choice from './Choice'
 import DateField from './DateField'
+import FieldError from './FieldError'
+import { TYPE_NAMES } from './typeNames'
 import { createAccount, updateAccount, type AccountView } from '@/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -84,35 +87,41 @@ export default function AccountForm({ account, onSaved }: Props) {
         <FieldError field="nickname" errors={errors} />
       </div>
 
-      <fieldset className="grid gap-2" aria-describedby="type-error">
-        <legend className="mb-2 text-sm font-medium">Type</legend>
-        <div className="flex gap-6">
-          <Choice
-            name="type"
-            value="savings"
-            label="Savings"
-            initial={account?.type}
-            onChoose={setType}
-          />
-          <Choice
-            name="type"
-            value="credit_card"
-            label="Credit card"
-            initial={account?.type}
-            onChoose={setType}
-          />
-        </div>
-        <FieldError field="type" errors={errors} />
-      </fieldset>
+      {account && account.movement_count > 0 ? (
+        <LockedFields account={account} errors={errors} />
+      ) : (
+        <>
+          <fieldset className="grid gap-2" aria-describedby="type-error">
+            <legend className="mb-2 text-sm font-medium">Type</legend>
+            <div className="flex gap-6">
+              <Choice
+                name="type"
+                value="savings"
+                label="Savings"
+                initial={account?.type}
+                onChoose={setType}
+              />
+              <Choice
+                name="type"
+                value="credit_card"
+                label="Credit card"
+                initial={account?.type}
+                onChoose={setType}
+              />
+            </div>
+            <FieldError field="type" errors={errors} />
+          </fieldset>
 
-      <fieldset className="grid gap-2" aria-describedby="currency-error">
-        <legend className="mb-2 text-sm font-medium">Currency</legend>
-        <div className="flex gap-6">
-          <Choice name="currency" value="ARS" label="ARS" initial={account?.currency} />
-          <Choice name="currency" value="USD" label="USD" initial={account?.currency} />
-        </div>
-        <FieldError field="currency" errors={errors} />
-      </fieldset>
+          <fieldset className="grid gap-2" aria-describedby="currency-error">
+            <legend className="mb-2 text-sm font-medium">Currency</legend>
+            <div className="flex gap-6">
+              <Choice name="currency" value="ARS" label="ARS" initial={account?.currency} />
+              <Choice name="currency" value="USD" label="USD" initial={account?.currency} />
+            </div>
+            <FieldError field="currency" errors={errors} />
+          </fieldset>
+        </>
+      )}
 
       <div className="grid gap-2">
         <Label htmlFor="opening_balance">Opening balance</Label>
@@ -160,34 +169,23 @@ export default function AccountForm({ account, onSaved }: Props) {
   )
 }
 
-type ChoiceProps = {
-  name: string
-  value: string
-  label: string
-  initial?: string
-  onChoose?: (value: string) => void
-}
+type LockedProps = { account: AccountView; errors: Record<string, string> }
 
-function Choice({ name, value, label, initial, onChoose }: ChoiceProps) {
+// Type and currency of an account with movements: shown as text, and sent through hidden inputs.
+function LockedFields({ account, errors }: LockedProps) {
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="radio"
-        name={name}
-        value={value}
-        defaultChecked={value === initial}
-        onChange={() => onChoose?.(value)}
-      />
-      {label}
-    </label>
-  )
-}
-
-function FieldError({ field, errors }: { field: string; errors: Record<string, string> }) {
-  if (!errors[field]) return null
-  return (
-    <p id={`${field}-error`} className="text-sm text-destructive">
-      {errors[field]}
-    </p>
+    <div className="grid gap-2 text-sm">
+      <p className="font-medium">Type and currency</p>
+      <p>
+        {TYPE_NAMES[account.type]}, {account.currency}
+      </p>
+      <p className="text-muted-foreground">
+        These can't change while the account has movements.
+      </p>
+      <input type="hidden" name="type" value={account.type} />
+      <input type="hidden" name="currency" value={account.currency} />
+      <FieldError field="type" errors={errors} />
+      <FieldError field="currency" errors={errors} />
+    </div>
   )
 }

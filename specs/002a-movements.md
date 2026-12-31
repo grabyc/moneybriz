@@ -83,11 +83,11 @@ Today is 15/01/2027, except in example 7.
 - An account without movements: a short text invites you to add the first.
 
 ## Acceptance checks
-- [ ] AC1: All 17 examples pass as automated tests.
-- [ ] AC2: Every edge case has an automated test.
-- [ ] AC3: ARS and USD are never added together.
-- [ ] AC4: Add, edit and delete work with only the keyboard, in a real browser.
-- [ ] AC5: `docs/architecture/` describes the new table and page.
+- [x] AC1: All 17 examples pass as automated tests.
+- [x] AC2: Every edge case has an automated test.
+- [x] AC3: ARS and USD are never added together.
+- [x] AC4: Add, edit and delete work with only the keyboard, in a real browser.
+- [x] AC5: `docs/architecture/` describes the new table and page.
 
 ## Owner decisions (2026-12-31)
 

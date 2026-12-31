@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { deleteAccount, type AccountView } from '@/client'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,43 +11,51 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 
-type Props = { account: AccountView; onDeleted: () => void }
+type Props = {
+  kind: 'account' | 'movement'
+  name: string
+  remove: () => Promise<{ error?: unknown }>
+  onDeleted: () => void
+}
 
-// A button that asks before deleting. AlertDialog puts the focus on Cancel, the safe choice.
-export default function DeleteAccount({ account, onDeleted }: Props) {
-  const [failed, setFailed] = useState(false)
+// A button that asks before deleting. It doesn't know what it deletes: remove does the work. AlertDialog puts the focus on Cancel, the safe choice.
+export default function DeleteQuestion({ kind, name, remove, onDeleted }: Props) {
+  const [problem, setProblem] = useState('')
   const [deleting, setDeleting] = useState(false)
 
   async function confirm() {
     setDeleting(true)
-    setFailed(false)
-    const { error } = await deleteAccount({ path: { account_id: account.id } })
+    setProblem('')
+    const { error } = await remove()
     setDeleting(false)
 
-    if (error) {
-      setFailed(true)
-    } else {
+    if (!error) {
       onDeleted()
+    } else if (typeof error === 'object' && 'text' in error) {
+      // The backend explains why, for example that the account has movements.
+      setProblem(String(error.text))
+    } else {
+      setProblem(`Could not delete the ${kind}. Check that MoneyBriz is running, then try again.`)
     }
   }
 
   return (
-    <AlertDialog onOpenChange={() => setFailed(false)}>
+    <AlertDialog onOpenChange={() => setProblem('')}>
       <AlertDialogTrigger asChild>
         <Button variant="outline" className="text-destructive">
-          Delete account
+          Delete {kind}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="wrap-anywhere">
-            Delete {account.nickname}?
+            Delete {name}?
           </AlertDialogTitle>
           <AlertDialogDescription>This can't be undone.</AlertDialogDescription>
         </AlertDialogHeader>
-        {failed && (
+        {problem && (
           <p role="alert" className="text-sm text-destructive">
-            Could not delete the account. Check that MoneyBriz is running, then try again.
+            {problem}
           </p>
         )}
         <AlertDialogFooter>

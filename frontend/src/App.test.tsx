@@ -27,7 +27,8 @@ const bank: AccountView = {
   is_debt: false,
   balance_meaning: 'available',
   opening_date: '01/12/2026',
-  current_balance: { amount: '150.000,50', is_debt: false, meaning: 'available' },
+  // Different from the opening balance, so a test notices if the wrong one is shown.
+  current_balance: { amount: '120.000,00', is_debt: false, meaning: 'available' },
   movement_count: 0,
 }
 const visa: AccountView = {
@@ -40,7 +41,7 @@ const visa: AccountView = {
   typed_balance: '80,00',
   is_debt: true,
   balance_meaning: 'owed',
-  current_balance: { amount: '-80,00', is_debt: true, meaning: 'owed' },
+  current_balance: { amount: '-95,00', is_debt: true, meaning: 'owed' },
 }
 
 function listReturns(...accounts: AccountView[]) {
@@ -90,9 +91,11 @@ test('groups the accounts under a heading per currency', async () => {
 
   const ars = within(await screen.findByRole('region', { name: 'ARS' }))
   const usd = within(screen.getByRole('region', { name: 'USD' }))
-  for (const text of ['Main bank', 'Savings', '150.000,50', '01/12/2026']) {
+  for (const text of ['Main bank', 'Savings', 'Current balance', '120.000,00']) {
     expect(ars.getByText(text)).toBeTruthy()
   }
+  // The opening balance and its date are on the account's own page.
+  expect(ars.queryByText('150.000,50')).toBeNull()
   expect(ars.queryByText('Visa USD')).toBeNull()
   expect(usd.getByText('Credit card')).toBeTruthy()
 })
@@ -108,8 +111,8 @@ test('shows debt in red with its minus sign and announces the meaning to screen 
   listReturns(bank, visa)
   render(<App />)
 
-  const debt = (await screen.findByText('-80,00')).closest('td')!
-  const available = screen.getByText('150.000,50').closest('td')!
+  const debt = (await screen.findByText('-95,00')).parentElement!
+  const available = screen.getByText('120.000,00').parentElement!
   expect(debt.className).toContain('text-red-700')
   expect(available.className).not.toContain('text-red-700')
   expect(within(debt).getByText('owed').className).toBe('sr-only')
@@ -416,4 +419,36 @@ test('keeps the question open with a message when deleting fails', async () => {
   expect((await question.findByRole('alert')).textContent).toBe(
     'Could not delete the account. Check that MoneyBriz is running, then try again.',
   )
+})
+
+// Spec 002a: accounts with movements
+
+test('shows type and currency as text once there are movements, and still sends them', async () => {
+  listReturns({ ...visa, movement_count: 2 })
+  vi.mocked(updateAccount).mockResolvedValue({ data: visa } as never)
+  render(<App />)
+  const form = await openEdit('Visa USD')
+
+  expect(form.queryAllByRole('radio')).toEqual([])
+  expect(form.getByText('Credit card, USD')).toBeTruthy()
+  expect(form.getByText("These can't change while the account has movements.")).toBeTruthy()
+  expect(form.getByText(/Amount you owe/)).toBeTruthy()
+
+  fireEvent.click(form.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(updateAccount).toHaveBeenCalledTimes(1))
+  expect(vi.mocked(updateAccount).mock.calls[0][0].body).toMatchObject({
+    type: 'credit_card',
+    currency: 'USD',
+  })
+})
+
+test('says why an account with movements cannot be deleted', async () => {
+  listReturns({ ...bank, movement_count: 3 })
+  const text = 'This account has 3 movements. Delete them first.'
+  vi.mocked(deleteAccount).mockResolvedValue({ error: { text } } as never)
+  render(<App />)
+  const question = await askToDelete('Main bank')
+  fireEvent.click(question.getByRole('button', { name: 'Delete' }))
+
+  expect((await question.findByRole('alert')).textContent).toBe(text)
 })
