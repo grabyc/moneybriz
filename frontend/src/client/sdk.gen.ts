@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateMovementData, CreateMovementErrors, CreateMovementResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteMovementData, DeleteMovementErrors, DeleteMovementResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetMessageData, GetMessageResponses, GetMovementOptionsData, GetMovementOptionsResponses, ListAccountsData, ListAccountsResponses, SetReconciledData, SetReconciledErrors, SetReconciledResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateMovementData, UpdateMovementErrors, UpdateMovementResponses } from './types.gen';
+import type { CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateMovementData, CreateMovementErrors, CreateMovementResponses, CreateTransferData, CreateTransferErrors, CreateTransferResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteMovementData, DeleteMovementErrors, DeleteMovementResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetMessageData, GetMessageResponses, GetMovementOptionsData, GetMovementOptionsResponses, ListAccountsData, ListAccountsResponses, SetReconciledData, SetReconciledErrors, SetReconciledResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateMovementData, UpdateMovementErrors, UpdateMovementResponses, UpdateTransferData, UpdateTransferErrors, UpdateTransferResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -89,6 +89,30 @@ export const deleteMovement = <ThrowOnError extends boolean = false>(options: Op
  */
 export const updateMovement = <ThrowOnError extends boolean = false>(options: Options<UpdateMovementData, ThrowOnError>): RequestResult<UpdateMovementResponses, UpdateMovementErrors, ThrowOnError> => (options.client ?? client).put<UpdateMovementResponses, UpdateMovementErrors, ThrowOnError>({
     url: '/api/movements/{movement_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Create Transfer
+ */
+export const createTransfer = <ThrowOnError extends boolean = false>(options: Options<CreateTransferData, ThrowOnError>): RequestResult<CreateTransferResponses, CreateTransferErrors, ThrowOnError> => (options.client ?? client).post<CreateTransferResponses, CreateTransferErrors, ThrowOnError>({
+    url: '/api/accounts/{account_id}/transfers',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update Transfer
+ */
+export const updateTransfer = <ThrowOnError extends boolean = false>(options: Options<UpdateTransferData, ThrowOnError>): RequestResult<UpdateTransferResponses, UpdateTransferErrors, ThrowOnError> => (options.client ?? client).put<UpdateTransferResponses, UpdateTransferErrors, ThrowOnError>({
+    url: '/api/movements/{movement_id}/transfer',
     ...options,
     headers: {
         'Content-Type': 'application/json',

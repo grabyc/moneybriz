@@ -12,14 +12,15 @@ import {
 import { Button } from '@/components/ui/button'
 
 type Props = {
-  kind: 'account' | 'movement'
+  kind: 'account' | 'movement' | 'transfer'
   name: string
+  consequence?: string | null // What else happens, if anything.
   remove: () => Promise<{ error?: unknown }>
   onDeleted: () => void
 }
 
 // A button that asks before deleting. It doesn't know what it deletes: remove does the work. AlertDialog puts the focus on Cancel, the safe choice.
-export default function DeleteQuestion({ kind, name, remove, onDeleted }: Props) {
+export default function DeleteQuestion({ kind, name, consequence, remove, onDeleted }: Props) {
   const [problem, setProblem] = useState('')
   const [deleting, setDeleting] = useState(false)
 
@@ -51,7 +52,9 @@ export default function DeleteQuestion({ kind, name, remove, onDeleted }: Props)
           <AlertDialogTitle className="wrap-anywhere">
             Delete {name}?
           </AlertDialogTitle>
-          <AlertDialogDescription>This can't be undone.</AlertDialogDescription>
+          <AlertDialogDescription>
+            {consequence} This can't be undone.
+          </AlertDialogDescription>
         </AlertDialogHeader>
         {problem && (
           <p role="alert" className="text-sm text-destructive">

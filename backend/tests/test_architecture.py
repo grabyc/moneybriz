@@ -30,6 +30,7 @@ def imported_modules(file: Path) -> set[str]:
         ("money.py", set()),
         ("accounts.py", {"moneybriz.money"}),
         ("movements.py", {"moneybriz.accounts", "moneybriz.money"}),
+        ("transfers.py", {"moneybriz.accounts", "moneybriz.movements"}),
     ],
 )
 def test_rules_do_not_use_web_or_database_code(file: str, own_modules: set[str]):

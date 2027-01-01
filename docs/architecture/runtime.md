@@ -64,7 +64,7 @@ sequenceDiagram
 
 - **Two saves at the same moment** could both pass the nickname check. The database then refuses the second one, and the person sees the same "already used" message.
 - **Editing** follows the same steps with `PUT`. The backend first checks that the account still exists, because it may have been deleted in another tab.
-- **Movements** follow the same steps too, with the rules in `movements.py`.
+- **Movements** follow the same steps too, with the rules in `movements.py`. **Transfers** use `transfers.py`, and save both halves at once: if the app stops halfway, neither is saved.
 - **Some checks depend on other saved data.** For example, an account's type can't change if it has movements. In those cases `storage.py` reserves the data first, then calls the rules, then saves. Another tab has to wait, so nothing can change between the check and the save.
 - **If two tabs edit the same account,** the last save wins, without a warning.
 - **If the app has stopped,** the form stays open with a message, and nothing typed is lost.

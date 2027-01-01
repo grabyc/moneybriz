@@ -21,7 +21,7 @@ What every part must respect, how quality is checked, and what is not solved yet
 | Something typed is wrong | One message per field, all at once. Nothing is saved |
 | The account or movement was deleted meanwhile | A message that it no longer exists |
 | An account with movements is deleted | Refused, saying how many movements it has |
-| A reconciled movement is deleted, or its direction, date or amount changes | Refused, saying to untick it first |
+| A reconciled movement is deleted, or its direction, date or amount changes | Refused, saying to untick it first. For a transfer, it names the account where it is ticked |
 | The app isn't running | The page says so, and keeps what was typed |
 | The data is damaged, or the copy fails | The app doesn't start, and the terminal explains how to restore |
 
@@ -62,6 +62,7 @@ Each goal as a situation that can be checked.
 | Correct | The calculated balance is compared with a bank statement | Exact match on 2 accounts (a target from the brief) | By the owner, by hand. Not done yet |
 | Private | Another device tries to connect | No answer | `test_main.py` |
 | Recoverable | The data file is damaged | The app doesn't start, and a copy can be restored | `test_backup.py`, `test_restore.py` |
+| Correct | One half of a transfer is changed or deleted | The other half always matches, and the net total stays the same | `test_transfers.py` |
 | Recoverable | A new version opens data saved before movements existed | Nothing is lost, and movements start empty | `test_movements.py` |
 | Recoverable | The wrong copy is restored | The restore can be undone | `test_restore.py` |
 | Easy to review | A rule file starts to use web or database code | The build fails | `test_architecture.py` |
@@ -86,7 +87,7 @@ The [brief](../product-brief-moneybriz.md#10-main-risks) lists the product risks
 
 | Gap | Why it matters | When to decide |
 |---|---|---|
-| Old tables are updated by a short check for one column, not by a numbered list of changes | With several changes, or one that converts data, the checks would become hard to follow | Before a change that does more than add a column |
+| Old tables are updated by a short check for missing columns, not by a numbered list of changes | With a change that converts data, the checks would become hard to follow | Before a change that does more than add a column |
 | `backup.py` counts only accounts | The list of copies doesn't say how many movements each one has | Not planned |
 | If two tabs edit the same account, the last save wins | A change can be lost without a warning | If it happens in real use |
 | FastAPI's `/docs` and `/redoc` load files from the internet | A local app contacts outside services when a developer opens them | Not planned |

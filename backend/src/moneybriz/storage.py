@@ -1,4 +1,4 @@
-"""Save and load accounts and their movements in a SQLite file."""
+"""Save and load accounts and their movements."""
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -6,13 +6,13 @@ from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import BigInteger, Engine, event, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.pool import StaticPool
-from sqlmodel import Field, Session, SQLModel, create_engine, select
+from sqlmodel import Session, select
 
 from moneybriz.accounts import NICKNAME_TAKEN, InUse, InvalidAccount, NewAccount, nickname_key
-from moneybriz.movements import NewMovement
+from moneybriz.database import Account, Movement, open_database
+from moneybriz.movements import Direction, NewMovement
+from moneybriz.transfers import TRANSFER, NewTransfer, OtherSide, SavedTransfer
 
 
 class AccountGone(Exception):
@@ -24,7 +24,18 @@ class MovementGone(Exception):
 
 
 class MovementReconciled(Exception):
-    """The movement can't be deleted until its mark is removed."""
+    """The movement can't be deleted until its mark is removed.
+
+    For a transfer, it has the nicknames of the accounts where it is marked.
+    """
+
+    def __init__(self, reconciled_in: list[str]):
+        super().__init__(reconciled_in)
+        self.reconciled_in = reconciled_in
+
+
+class WrongKind(Exception):
+    """A transfer was edited as a normal movement, or the other way round."""
 
 
 class AccountHasMovements(Exception):
@@ -35,55 +46,14 @@ class AccountHasMovements(Exception):
         self.count = count
 
 
-class Account(SQLModel, table=True):
-    # Never give a deleted account's id to a new one, so an old tab can't change the wrong account.
-    __table_args__ = {"sqlite_autoincrement": True}
-
-    id: int | None = Field(default=None, primary_key=True)
-    nickname: str
-    # Lets the database refuse duplicates, even if two arrive at the same moment.
-    nickname_key: str = Field(unique=True)
-    type: str
-    currency: str
-    opening_balance_cents: int = Field(sa_type=BigInteger)
-    opening_date: date
-
-
-class Movement(SQLModel, table=True):
-    # Ids are never reused, for the same reason. A higher id also means it was added later.
-    __table_args__ = {"sqlite_autoincrement": True}
-
-    id: int | None = Field(default=None, primary_key=True)
-    # With foreign keys on, the database refuses to delete an account that has movements.
-    account_id: int = Field(foreign_key="account.id", index=True)
-    direction: str
-    date: date
-    amount_cents: int = Field(sa_type=BigInteger)
-    payee: str
-    category: str
-    note: str
-    # The default is in the database too, as in _update_old_tables, so both ways give equal tables.
-    reconciled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
-
-
 class AccountStore:
     def __init__(self, db_path: Path | None = None):
         """Without a path, data lives in memory and is lost when the app stops."""
-        if db_path is None:
-            self.engine = create_engine(
-                "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-            )
-        else:
-            db_path.parent.mkdir(parents=True, exist_ok=True)
-            self.engine = create_engine(f"sqlite:///{db_path}")
-        event.listen(self.engine, "connect", _turn_on_foreign_keys)
-        # Adds the tables that are missing and leaves the others as they are.
-        SQLModel.metadata.create_all(self.engine)
-        _update_old_tables(self.engine)
+        self.engine = open_database(db_path)
 
     def all(self) -> list[Account]:
         with Session(self.engine) as session:
-            return list(session.exec(select(Account).order_by(Account.id)))
+            return _accounts(session)
 
     def get(self, account_id: int) -> Account:
         with Session(self.engine) as session:
@@ -93,6 +63,24 @@ class AccountStore:
         """The movements of one account, or of all of them, in the order they were added."""
         with Session(self.engine) as session:
             return _movements(session, account_id)
+
+    def page(self, account_id: int) -> tuple[Account, list[Movement], dict[int, OtherSide]]:
+        """One account, its movements, and the other side of each transfer, by transfer_id."""
+        with Session(self.engine) as session:
+            # All from the same moment, even if another tab saves in between.
+            session.connection().exec_driver_sql("BEGIN")
+            return (
+                _get_account(session, account_id),
+                _movements(session, account_id),
+                _other_sides(session, account_id),
+            )
+
+    def other_side(self, movement: Movement) -> OtherSide | None:
+        """The other side of a transfer, or None if the movement isn't one."""
+        if movement.transfer_id is None:
+            return None
+        with Session(self.engine) as session:
+            return _other_sides(session, movement.account_id).get(movement.transfer_id)
 
     def used_nicknames(self, except_id: int | None = None) -> set[str]:
         """The nicknames in use. An account being edited doesn't clash with itself."""
@@ -139,10 +127,43 @@ class AccountStore:
         """The check also receives the saved movement if it is reconciled."""
         with self._reserved() as session:
             movement = _get_movement(session, movement_id)
+            if movement.transfer_id is not None:
+                raise WrongKind
             opening_date = _get_account(session, movement.account_id).opening_date
             new = check(opening_date, movement if movement.reconciled else None)
             movement.sqlmodel_update(asdict(new))
             return _save_movement(session, movement)
+
+    def add_transfer(
+        self, account_id: int, check: Callable[[Account, list[Account]], NewTransfer]
+    ) -> Movement:
+        """Save both halves. Returns the one in this account."""
+        with self._reserved() as session:
+            new = check(_get_account(session, account_id), _accounts(session))
+            half, other = (Movement(payee="", category=TRANSFER) for _ in range(2))
+            half.account_id = account_id
+            _fill_in(half, other, new)
+            session.add(half)
+            session.flush()  # Gives the half its id, without finishing the save.
+            half.transfer_id = other.transfer_id = half.id
+            session.add(other)
+            return _save_movement(session, half)
+
+    def update_transfer(
+        self,
+        movement_id: int,
+        check: Callable[[Account, list[Account], SavedTransfer], NewTransfer],
+    ) -> Movement:
+        """Change both halves, from either one. Its account stays, the other one can change."""
+        with self._reserved() as session:
+            half = _get_movement(session, movement_id)
+            if half.transfer_id is None:
+                raise WrongKind
+            other = _other_half(session, half)
+            account = _get_account(session, half.account_id)
+            _fill_in(half, other, check(account, _accounts(session), _saved(session, half, other)))
+            session.add(other)
+            return _save_movement(session, half)
 
     def set_reconciled(
         self, movement_id: int, reconciled: bool, check: Callable[[date], None]
@@ -154,13 +175,18 @@ class AccountStore:
             return _save_movement(session, movement)
 
     def delete_movement(self, movement_id: int) -> None:
-        """Deleting a movement that is already gone is not an error."""
+        """Delete a movement, or both halves of a transfer. Already gone is not an error."""
         with self._reserved() as session:
             movement = session.get(Movement, movement_id)
             if movement is None:
                 return
-            if movement.reconciled:
-                raise MovementReconciled
+            if movement.transfer_id is not None:
+                other = _other_half(session, movement)
+                if reconciled_in := _saved(session, movement, other).reconciled_in:
+                    raise MovementReconciled(reconciled_in)
+                session.delete(other)
+            elif movement.reconciled:
+                raise MovementReconciled([])
             session.delete(movement)
             session.commit()
 
@@ -181,21 +207,8 @@ class AccountStore:
         return account
 
 
-def _turn_on_foreign_keys(connection, _record) -> None:
-    """SQLite ignores foreign keys unless each connection asks for them."""
-    connection.execute("PRAGMA foreign_keys = ON")
-
-
-def _update_old_tables(engine: Engine) -> None:
-    """Add what a data file from an older version lacks. Any crash leaves the file as it was."""
-    with engine.connect() as connection:
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
-        columns = connection.exec_driver_sql("PRAGMA table_info(movement)").all()
-        if "reconciled" not in [column.name for column in columns]:
-            connection.exec_driver_sql(
-                "ALTER TABLE movement ADD COLUMN reconciled BOOLEAN DEFAULT 0 NOT NULL"
-            )
-        connection.commit()
+def _accounts(session: Session) -> list[Account]:
+    return list(session.exec(select(Account).order_by(Account.id)))
 
 
 def _get_account(session: Session, account_id: int) -> Account:
@@ -217,6 +230,52 @@ def _movements(session: Session, account_id: int | None) -> list[Movement]:
     if account_id is not None:
         query = query.where(Movement.account_id == account_id)
     return list(session.exec(query))
+
+
+def _other_half(session: Session, half: Movement) -> Movement:
+    return session.exec(
+        select(Movement).where(Movement.transfer_id == half.transfer_id, Movement.id != half.id)
+    ).one()
+
+
+def _other_sides(session: Session, account_id: int) -> dict[int, OtherSide]:
+    """What to show about the other account of each transfer, by transfer_id."""
+    transfers = select(Movement.transfer_id).where(Movement.account_id == account_id)
+    rows = session.exec(
+        select(Movement, Account.nickname)
+        .join(Account)
+        .where(Movement.transfer_id.in_(transfers), Movement.account_id != account_id)
+    )
+    return {
+        half.transfer_id: OtherSide(half.account_id, nickname, half.reconciled)
+        for half, nickname in rows
+    }
+
+
+def _out_and_in(half: Movement, other: Movement) -> tuple[Movement, Movement]:
+    return (half, other) if half.direction == Direction.money_out else (other, half)
+
+
+def _saved(session: Session, half: Movement, other: Movement) -> SavedTransfer:
+    """Both halves as the one transfer they are."""
+    out, into = _out_and_in(half, other)
+    return SavedTransfer(
+        NewTransfer(out.account_id, into.account_id, out.date, out.amount_cents, out.note),
+        [_get_account(session, h.account_id).nickname for h in (out, into) if h.reconciled],
+    )
+
+
+def _fill_in(half: Movement, other: Movement, new: NewTransfer) -> None:
+    """Write a transfer into its two halves, always together, so they can't disagree."""
+    goes_out = new.from_account == half.account_id
+    half.direction, other.direction = (
+        (Direction.money_out, Direction.money_in)
+        if goes_out
+        else (Direction.money_in, Direction.money_out)
+    )
+    other.account_id = new.to_account if goes_out else new.from_account
+    for each in (half, other):
+        each.date, each.amount_cents, each.note = new.date, new.amount_cents, new.note
 
 
 def _save_movement(session: Session, movement: Movement) -> Movement:

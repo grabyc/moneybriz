@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Choice from './Choice'
 import DateField from './DateField'
+import { describe } from './describe'
 import FieldError from './FieldError'
 import { TYPE_NAMES } from './typeNames'
 import { createAccount, updateAccount, type AccountView } from '@/client'
@@ -67,12 +68,6 @@ export default function AccountForm({ account, onSaved }: Props) {
     }
   }
 
-  // Links an input to its help and error, so screen readers announce them together.
-  const describe = (field: string) => ({
-    'aria-invalid': Boolean(errors[field]),
-    'aria-describedby': `${field}-help ${field}-error`,
-  })
-
   return (
     <form ref={form} onSubmit={save} noValidate className="grid gap-5">
       <div className="grid gap-2">
@@ -82,7 +77,7 @@ export default function AccountForm({ account, onSaved }: Props) {
           name="nickname"
           autoComplete="off"
           defaultValue={account?.nickname}
-          {...describe('nickname')}
+          {...describe('nickname', errors)}
         />
         <FieldError field="nickname" errors={errors} />
       </div>
@@ -130,7 +125,7 @@ export default function AccountForm({ account, onSaved }: Props) {
           name="opening_balance"
           autoComplete="off"
           defaultValue={account?.typed_balance}
-          {...describe('opening_balance')}
+          {...describe('opening_balance', errors)}
         />
         <p id="opening_balance-help" className="text-sm text-muted-foreground">
           {BALANCE_HELP[type]} Example: 150.000,50
@@ -149,7 +144,7 @@ export default function AccountForm({ account, onSaved }: Props) {
           id="opening_date"
           name="opening_date"
           initial={account?.opening_date}
-          {...describe('opening_date')}
+          {...describe('opening_date', errors)}
         />
         <p id="opening_date-help" className="text-sm text-muted-foreground">
           The balance at the end of this day.

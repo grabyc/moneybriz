@@ -25,7 +25,9 @@ from moneybriz.storage import (
     AccountStore,
     MovementGone,
     MovementReconciled,
+    WrongKind,
 )
+from moneybriz.transfers import read_transfer
 from moneybriz.views import (
     AccountPage,
     AccountsOverview,
@@ -68,6 +70,16 @@ class MovementForm(BaseModel):
     note: str = ""
 
 
+class TransferForm(BaseModel):
+    """What the user typed or chose, unchecked. From and To are account ids."""
+
+    from_account: str = ""
+    to_account: str = ""
+    date: str = ""
+    amount: str = ""
+    note: str = ""
+
+
 class ReconciledMark(BaseModel):
     reconciled: bool
 
@@ -84,6 +96,13 @@ def invalid_form(invalid: InvalidAccount | InvalidMovement) -> JSONResponse:
 
 def message(text: str, status_code: int) -> JSONResponse:
     return JSONResponse({"text": text}, status_code=status_code)
+
+
+def not_deleted(reconciled_in: list[str]) -> str:
+    if not reconciled_in:
+        return "This movement is reconciled. Untick Reconciled first."
+    where = " and ".join(reconciled_in)
+    return f"This transfer is reconciled in {where}. Untick Reconciled there first."
 
 
 def create_app(
@@ -129,7 +148,7 @@ def create_app(
     )
     def get_account(account_id: int):
         try:
-            return account_page(store.get(account_id), store.movements(account_id), today())
+            return account_page(*store.page(account_id), store.all(), today())
         except AccountGone:
             return message(ACCOUNT_GONE, 404)
 
@@ -189,7 +208,7 @@ def create_app(
                 account_id,
                 lambda opening_date: read_movement(form.model_dump(), today(), opening_date),
             )
-            return movement_view(movement)
+            return movement_view(movement, None)
         except InvalidMovement as invalid:
             return invalid_form(invalid)
         except AccountGone:
@@ -199,7 +218,7 @@ def create_app(
         "/api/movements/{movement_id}",
         operation_id="updateMovement",
         response_model=MovementView,
-        responses={400: {"model": FormErrors}, 404: {"model": Message}},
+        responses={400: {"model": FormErrors}, 404: {"model": Message}, 409: {"model": Message}},
     )
     def update_movement(movement_id: int, form: MovementForm):
         try:
@@ -209,11 +228,56 @@ def create_app(
                     form.model_dump(), today(), opening_date, reconciled
                 ),
             )
-            return movement_view(movement)
+            return movement_view(movement, None)
         except InvalidMovement as invalid:
             return invalid_form(invalid)
         except MovementGone:
             return message(MOVEMENT_GONE, 404)
+        except WrongKind:
+            return message("This is a transfer now. Reload the page to edit it.", 409)
+
+    @app.post(
+        "/api/accounts/{account_id}/transfers",
+        operation_id="createTransfer",
+        status_code=201,
+        response_model=MovementView,
+        responses={400: {"model": FormErrors}, 404: {"model": Message}},
+    )
+    def create_transfer(account_id: int, form: TransferForm):
+        try:
+            half = store.add_transfer(
+                account_id,
+                lambda account, accounts: read_transfer(
+                    form.model_dump(), today(), account, accounts
+                ),
+            )
+            return movement_view(half, store.other_side(half))
+        except InvalidMovement as invalid:
+            return invalid_form(invalid)
+        except AccountGone:
+            return message(ACCOUNT_GONE, 404)
+
+    @app.put(
+        "/api/movements/{movement_id}/transfer",
+        operation_id="updateTransfer",
+        response_model=MovementView,
+        responses={400: {"model": FormErrors}, 404: {"model": Message}, 409: {"model": Message}},
+    )
+    def update_transfer(movement_id: int, form: TransferForm):
+        try:
+            half = store.update_transfer(
+                movement_id,
+                lambda account, accounts, saved: read_transfer(
+                    form.model_dump(), today(), account, accounts, saved
+                ),
+            )
+            return movement_view(half, store.other_side(half))
+        except InvalidMovement as invalid:
+            return invalid_form(invalid)
+        except MovementGone:
+            return message(MOVEMENT_GONE, 404)
+        except WrongKind:
+            return message("This is not a transfer now. Reload the page to edit it.", 409)
 
     @app.put(
         "/api/movements/{movement_id}/reconciled",
@@ -226,7 +290,7 @@ def create_app(
             movement = store.set_reconciled(
                 movement_id, mark.reconciled, lambda day: check_mark(mark.reconciled, day, today())
             )
-            return movement_view(movement)
+            return movement_view(movement, store.other_side(movement))
         except StillUpcoming:
             return message("An upcoming movement can't be reconciled yet.", 409)
         except MovementGone:
@@ -241,8 +305,8 @@ def create_app(
     def delete_movement(movement_id: int):
         try:
             store.delete_movement(movement_id)
-        except MovementReconciled:
-            return message("This movement is reconciled. Untick Reconciled first.", 409)
+        except MovementReconciled as error:
+            return message(not_deleted(error.reconciled_in), 409)
 
     # Mounted last: "/" matches every path, so API routes must come first.
     if dist_dir is not None:

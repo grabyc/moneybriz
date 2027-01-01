@@ -131,8 +131,9 @@ def past_and_upcoming[M: Dated](movements: Iterable[M], today: date) -> tuple[li
 
 
 def distinct_payees(payees: Iterable[str]) -> list[str]:
-    """Each payee once, in alphabetical order. The last spelling given wins."""
-    return sorted({nickname_key(payee): payee for payee in payees}.values(), key=sort_key)
+    """Each payee once, in alphabetical order. The last spelling given wins. Transfers have none."""
+    last_spelling = {nickname_key(payee): payee for payee in payees if payee}
+    return sorted(last_spelling.values(), key=sort_key)
 
 
 def _read_direction(text: str) -> Direction:
@@ -148,16 +149,18 @@ def _latest_date(today: date) -> date:
         return today.replace(year=today.year + YEARS_AHEAD, day=28)
 
 
-def _read_date(text: str, today: date, opening_date: date) -> date:
+def read_date(text: str, today: date, opening_date: date, whose: str = "") -> date:
+    """Whose opening date it is matters only if there are two accounts: " of Visa"."""
     day = parse_date(text)
     if day <= opening_date:
-        raise ValueError(f"Enter a date after the opening date, {opening_date:{DATE_FORMAT}}.")
+        opened = f"{opening_date:{DATE_FORMAT}}"
+        raise ValueError(f"Enter a date after the opening date{whose}, {opened}.")
     if day > _latest_date(today):
         raise ValueError(f"The date can't be more than {YEARS_AHEAD} years ahead.")
     return day
 
 
-def _read_amount(text: str) -> int:
+def read_amount(text: str) -> int:
     if not text.strip():
         raise ValueError("Enter the amount.")
     cents = parse_amount(text)
@@ -166,7 +169,7 @@ def _read_amount(text: str) -> int:
     return cents
 
 
-def _read_text(text: str, longest: int) -> str:
+def read_text(text: str, longest: int) -> str:
     text = text.strip()
     if len(text) > longest:
         raise ValueError(f"Use at most {longest} characters.")
@@ -178,7 +181,7 @@ def _read_text(text: str, longest: int) -> str:
 def _read_payee(text: str) -> str:
     if not text.strip():
         raise ValueError("Enter a payee.")
-    return _read_text(text, 60)
+    return read_text(text, 60)
 
 
 def _read_category(text: str, direction: str) -> str:
@@ -200,11 +203,11 @@ def read_movement(
         form,
         {
             "direction": _read_direction,
-            "date": lambda text: _read_date(text, today, opening_date),
-            "amount": _read_amount,
+            "date": lambda text: read_date(text, today, opening_date),
+            "amount": read_amount,
             "payee": _read_payee,
             "category": lambda text: _read_category(text, form["direction"]),
-            "note": lambda text: _read_text(text, 200),
+            "note": lambda text: read_text(text, 200),
         },
     )
     if reconciled:
