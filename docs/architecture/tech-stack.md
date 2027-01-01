@@ -17,7 +17,7 @@ What runs when the household uses MoneyBriz.
 | **Python** | 3.12 | Language of the backend | The language the owner reviews best ([A1](../decisions/000-setup.md#a1)) | Put the logic in the frontend |
 | **FastAPI** | 0.168 | The API, and serving the page | Set in the brief. It describes the API, which makes the [generated client](../decisions/000-setup.md#a2) possible | Not recorded |
 | **uvicorn** | 0.58 | The server that runs FastAPI | FastAPI needs one | Not recorded |
-| **Pydantic** | 2.14 | Shape of the data entering and leaving the API | Comes with FastAPI. Listed as our own dependency because `app.py` uses it directly | Not recorded |
+| **Pydantic** | 2.14 | Shape of the data entering and leaving the API | Comes with FastAPI. Listed as our own dependency because `app.py` and `views.py` use it directly | Not recorded |
 | **SQLModel** | 0.0.53 | Turns database rows into Python objects | Listed in `CLAUDE.md`; the reason was not recorded. [Added only when the first table needed it](../decisions/000-setup.md#a5) | Not recorded |
 | **SQLite** | Comes with Python | The database, in a single file | Set in the brief. Suits one local computer: there is no server to run | Not recorded |
 | **React** | 19 | Draws the page | Set in the brief | [A frontend approach the owner already knows](../decisions/000-setup.md#o5) |
