@@ -45,7 +45,8 @@ flowchart TB
         export["<b>export_openapi.py</b><br>Writes the API description"]
     end
     subgraph edges["Web and files"]
-        app["<b>app.py</b><br>The API"]
+        app["<b>app.py</b><br>The API: requests and errors"]
+        views["<b>views.py</b><br>What the API sends back"]
         storage["<b>storage.py</b><br>Saves and loads accounts<br>and movements"]
         backup["<b>backup.py</b><br>Copies, restores and locks the data"]
     end
@@ -60,10 +61,14 @@ flowchart TB
     restore --> main
     restore --> backup
     export --> app
+    app --> views
     app --> storage
     app --> movements
     app --> accounts
-    app --> money
+    views --> storage
+    views --> movements
+    views --> accounts
+    views --> money
     storage --> movements
     storage --> accounts
     movements --> accounts
@@ -71,7 +76,7 @@ flowchart TB
     accounts --> money
 ```
 
-**The rule:** arrows never go from the rules to anything outside them. `movements.py`, `accounts.py` and `money.py` may not import web or database code. `backend/tests/test_architecture.py` fails if they do.
+**The rule:** arrows never go from the rules to anything outside them. `movements.py`, `accounts.py` and `money.py` may not import web or database code. `backend/tests/test_architecture.py` fails if they do. It also checks that `views.py` doesn't import FastAPI or the database library.
 
 Two details that the diagram can't show:
 - `backup.py` imports nothing from the app, but it counts the rows of the `account` table to check that a copy is usable. If that table is renamed, `backup.py` must change too.

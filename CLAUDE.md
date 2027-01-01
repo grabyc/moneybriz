@@ -22,6 +22,9 @@ If a spec is unclear, contradictory or missing a case, stop and ask. Don't guess
 - The frontend calls the API only through the client generated from the OpenAPI schema. Never edit generated code by hand.
 - FastAPI serves the built frontend, so the household runs one app at one local address.
 - The owner is learning TypeScript and React. Prefer simple function components, and explain every pattern and component until this line is removed from this guide.
+- Each file has one job. If a change gives a file a second one, split it in the plan.
+- Rules and calculations receive what they need (data, today's date, a check) and never import web or database code, so they can be tested alone.
+- Share code at the third repetition, not before. Add a class, interface or layer only when the current spec needs it.
 - If a change alters the structure, data model or stack, update `docs/architecture/` in the same PR.
 - This is a desktop version: design and check pages for a browser window on a computer. A mobile phone version will be considered in the future; don't build for it now.
 - No login, cloud or multi-user code. The online version is a future release with its own spec.
@@ -48,7 +51,6 @@ Run from the repo root, with Node from `.nvmrc` (`nvm use`) and uv installed.
 - When displayed, money owed always has a minus sign and is red: card debt and overdrawn savings. This is display only; stored and typed amounts keep the signs above.
 - A purchase counts as spending on its purchase date. An installment purchase counts month by month, one installment at a time. Paying the card is a transfer, never spending.
 - Transfers and card payments never convert currency. Both accounts must use the same one.
-- Keep calculations separate from interface and storage code, so they can be tested alone.
 
 ## Never
 - Put real financial data in code, tests, specs, logs or prompts. Use synthetic data.

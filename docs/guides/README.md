@@ -76,7 +76,7 @@ In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and c
 Undo: `git restore backend frontend`
 
 ### Exercise 2: rename a field
-In `backend/src/moneybriz/app.py`, change `is_debt: bool` to `in_debt: bool`, and `is_debt=is_debt(` to `in_debt=is_debt(`. Then run:
+In `backend/src/moneybriz/views.py`, change `is_debt: bool` to `in_debt: bool`, and `is_debt=is_debt(` to `in_debt=is_debt(`. Then run:
 ```sh
 scripts/generate-client.sh
 (cd frontend && npm run build)

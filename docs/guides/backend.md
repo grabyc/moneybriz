@@ -33,10 +33,11 @@ The backend is the Python program that holds the rules and the data. It lives in
 | File | Purpose | Knows about |
 |---|---|---|
 | `money.py` | Turns `150.000,50` into cents and back | Nothing else |
-| `accounts.py` | The account rules: what is valid, what counts as debt, the total of several accounts | `money.py` |
-| `movements.py` | The movement rules: categories, what is valid, what is upcoming, the current balance and the one after each movement | `accounts.py`, `money.py` |
+| `accounts.py` | The account rules: what is valid, what counts as debt, the total per currency | `money.py` |
+| `movements.py` | The movement rules: categories, what is valid, what is upcoming, their order, the current balance and the one after each movement | `accounts.py`, `money.py` |
 | `storage.py` | Saves and loads accounts and movements | `accounts.py`, `movements.py` |
-| `app.py` | The API: receives requests and sends answers | All of the above |
+| `views.py` | What the API sends back: each answer, ready to display | All of the above |
+| `app.py` | The API: receives each request, and chooses the answer or the error | `views.py`, `storage.py`, `accounts.py`, `movements.py` |
 | `backup.py` | Copies the data file, and puts a copy back | Nothing else |
 | `restore.py` | The questions `./restore.sh` asks in the terminal | `backup.py`, `__main__.py` |
 | `__main__.py` | Starts the app, and decides the address and the data folder | `app.py`, `backup.py` |
@@ -59,7 +60,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_main.py` | The app listens on this computer only |
 | `test_safety.py` | Unknown host names are refused, and the agent may not open `data/` |
 | `test_data_folder.py` | Data goes to the right folder |
-| `test_architecture.py` | The rules don't use web or database code |
+| `test_architecture.py` | The rules don't use web or database code, and `views.py` doesn't handle requests |
 | `conftest.py` | Not a test: gives every test its own empty data folder |
 
 **Settings:** `pyproject.toml` lists the packages and the tool settings. `uv.lock` records the exact version of every package, and uv writes it.
@@ -130,7 +131,7 @@ class Account(SQLModel, table=True):
 - `unique=True` makes the database itself refuse a repeated nickname. The rules already check this, but two requests at the same moment could both pass that check.
 - A `table=True` class **does not check its values** when you create one. That is another reason to check everything in step 2.
 
-### Step 5. The answer: app.py again
+### Step 5. The answer: views.py
 
 ```python
 opening_balance=display_balance(account.type, cents),
@@ -192,7 +193,7 @@ _, *balances = accumulate(changes, initial=opening_cents)
 This is `running_balances` in `movements.py`. `accumulate` comes with Python: it adds one number at a time and gives every result on the way. The first result is the opening balance itself, so `_, *balances` leaves it out and keeps the rest.
 
 - **One rule for plus or minus.** It uses `_change` too, so it can't disagree with the current balance.
-- **The order matters,** so `account_page` in `app.py` sorts by date first, and then by the order of adding.
+- **The order matters,** so `past_and_upcoming` sorts by date first, and then by the order of adding. It also separates the two lists that the page shows.
 - **Upcoming movements are included.** Their dates are the latest, so they come last and show the expected balance.
 
 ### The total per currency
@@ -202,7 +203,7 @@ return sum(-cents if type == AccountType.credit_card else cents for type, cents 
 ```
 This is `net_total` in `accounts.py`. A card's balance is money owed, so it is subtracted. A card in your favor has a negative balance, and subtracting it adds the money back.
 
-`net_total` doesn't know about currencies. `accounts_overview` in `app.py` first puts the balances in one group per currency and then calls it once per group, so ARS and USD never meet.
+`net_total` doesn't know about currencies. `net_totals`, in the same file, first puts the balances in one group per currency and then calls it once per group, so ARS and USD never meet.
 
 ### Check and save without interruptions
 
@@ -328,11 +329,11 @@ There is no login, so anyone who uses your computer account can open the data fi
 
 1. **Tests:** read them first. Do they match the spec's examples? Was any test removed or loosened?
 2. **Money:** is it always whole cents? Look for `float`, `/` and `round`. Is ARS ever added to USD?
-3. **Place:** are the rules in `accounts.py`, `movements.py` or `money.py`, and not in `app.py` or `storage.py`?
+3. **Place:** are the rules in `accounts.py`, `movements.py` or `money.py`, and not in `app.py`, `views.py` or `storage.py`?
 4. **Errors:** does each wrong input give a clear message, and leave the stored data unchanged?
 5. **Privacy:** does anything print, log or return more than it needs to?
 6. **Saved data:** did a table in `storage.py` change? A new table is added by itself, but an existing one is not updated.
-7. **API:** if a model in `app.py` changed, was the client generated again? The `client` job in [CI](ci.md) checks this.
+7. **API:** if a model in `app.py` or `views.py` changed, was the client generated again? The `client` job in [CI](ci.md) checks this.
 8. **Packages:** is there anything new in `pyproject.toml`? It needs a reason.
 
 Useful questions for an AI agent:

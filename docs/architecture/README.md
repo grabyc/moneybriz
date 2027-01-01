@@ -99,6 +99,8 @@ Each decision is recorded with its reason and the alternatives. These shape the 
 | The page is chosen from the end of the address | [A13](../decisions/002a-movements.md#a13) |
 | The list and its totals travel in one answer | [A14](../decisions/002c-totals.md#a14) |
 | The app updates an older data file when it starts | [A15](../decisions/002e-reconciled.md#a15) |
+| Three concrete design rules, instead of "follow SOLID" | [A16](../decisions/design-rules.md#a16) |
+| What the API sends back has its own file | [A17](../decisions/design-rules.md#a17) |
 | Listen on 127.0.0.1 only, and test it | [S1](../decisions/000-setup.md#s1) |
 | A deleted account's number is never reused | [S8](../decisions/001a-edit-accounts.md#s8) |
 | Copies stay on the same disk | [S9](../decisions/001b-backup.md#s9) |

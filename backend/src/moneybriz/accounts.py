@@ -1,6 +1,7 @@
 """Account rules. No web or database code here, so they can be tested and reused alone."""
 
 import unicodedata
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Set
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -87,6 +88,14 @@ def net_total(balances: Iterable[tuple[str, int]]) -> int:
     The result reads like a savings balance: below zero means money owed.
     """
     return sum(-cents if type == AccountType.credit_card else cents for type, cents in balances)
+
+
+def net_totals(balances: Iterable[tuple[str, str, int]]) -> dict[str, int]:
+    """One net total for each currency, from (currency, type, cents). Currencies never mix."""
+    by_currency = defaultdict(list)
+    for currency, type, cents in balances:
+        by_currency[currency].append((type, cents))
+    return {currency: net_total(by_currency[currency]) for currency in sorted(by_currency)}
 
 
 def parse_date(text: str) -> date:

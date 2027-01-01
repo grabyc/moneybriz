@@ -40,3 +40,9 @@ def test_rules_do_not_use_web_or_database_code(file: str, own_modules: set[str])
     }
 
     assert not_allowed == set()
+
+
+def test_views_do_not_handle_requests_or_use_the_database_library():
+    used = {module.split(".")[0] for module in imported_modules(SOURCE / "views.py")}
+
+    assert used & (STORAGE_OR_WEB | {"fastapi", "starlette", "sqlmodel", "sqlalchemy"}) == set()
