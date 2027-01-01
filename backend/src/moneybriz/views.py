@@ -15,6 +15,7 @@ from moneybriz.accounts import (
     net_totals,
     sort_key,
 )
+from moneybriz.database import Account, Movement
 from moneybriz.money import format_amount, typed_amount
 from moneybriz.movements import (
     Direction,
@@ -22,7 +23,6 @@ from moneybriz.movements import (
     past_and_upcoming,
     running_balances,
 )
-from moneybriz.storage import Account, Movement
 
 
 class BalanceView(BaseModel):
