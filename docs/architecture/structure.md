@@ -163,8 +163,8 @@ The [frontend guide](../guides/frontend.md#3-reading-the-pages-code) explains th
 | `DELETE /api/accounts/{account_id}` | Deletes an account, or does nothing if it is already gone | 204, or 409 if it has movements |
 | `POST /api/accounts/{account_id}/movements` | Adds a movement | 201, 400, or 404 if the account no longer exists |
 | `POST /api/accounts/{account_id}/transfers` | Adds a transfer between this account and another | 201, 400, or 404 if the account no longer exists |
-| `PUT /api/movements/{movement_id}` | Changes a movement | 200, 400, 404, or 409 if it is a transfer |
-| `PUT /api/movements/{movement_id}/transfer` | Changes a transfer, from either half | 200, 400, 404, or 409 if it isn't a transfer |
+| `PUT /api/movements/{movement_id}` | Changes a movement. With `?convert=true`, turns a transfer into a movement | 200, 400, 404, or 409 if it is reconciled or not of the expected kind |
+| `PUT /api/movements/{movement_id}/transfer` | Changes a transfer, from either half. With `?convert=true`, turns a movement into a transfer | 200, 400, 404, or 409 if it is reconciled or not of the expected kind |
 | `PUT /api/movements/{movement_id}/reconciled` | Marks a movement as reconciled, or removes the mark | 200, 404, or 409 if it is upcoming |
 | `DELETE /api/movements/{movement_id}` | Deletes a movement, or both halves of a transfer. Does nothing if it is already gone | 204, or 409 if it is reconciled |
 | `GET /api/movement-options` | Lists the categories and the payees used before | 200 |
@@ -215,7 +215,8 @@ erDiagram
 - **No balance is stored,** neither the current one nor the one after each movement. They are calculated each time from the opening balance and the movements, so they can't disagree with them.
 - **A transfer is two movements,** one in each account: money out of one and money in to the other. Both have the same `transfer_id`, date, amount and note. `storage.py` always writes them in the same save ([A18](../decisions/002b-transfers.md#a18)).
 - **The other account's name isn't stored in a transfer.** "To Visa" is made when the list is shown, so it follows a new nickname.
-- **If either half of a transfer is reconciled,** its accounts, date and amount are locked, and it can't be deleted.
+- **If either half of a transfer is reconciled,** its accounts, date and amount are locked, and it can't be deleted or turned into a movement.
+- **Turning a movement into a transfer** adds the other half. Turning it back deletes the other half, and the one in the open page stays.
 - **A reconciled movement is partly locked.** The rules refuse a new direction, date or amount, and `storage.py` refuses to delete it. An upcoming movement can't be marked.
 - **The database refuses to delete an account that has movements.** The app checks first, to explain why. SQLite needs `PRAGMA foreign_keys = ON` for this, on each connection.
 

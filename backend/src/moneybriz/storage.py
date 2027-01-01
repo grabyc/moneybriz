@@ -122,13 +122,22 @@ class AccountStore:
             return _save_movement(session, Movement(account_id=account_id, **asdict(new)))
 
     def update_movement(
-        self, movement_id: int, check: Callable[[date, Movement | None], NewMovement]
+        self,
+        movement_id: int,
+        check: Callable[[date, Movement | None], NewMovement],
+        convert: bool = False,
     ) -> Movement:
-        """The check also receives the saved movement if it is reconciled."""
+        """The check also receives the saved movement if it is reconciled.
+
+        With convert, a transfer becomes a normal movement and its other half is deleted.
+        """
         with self._reserved() as session:
             movement = _get_movement(session, movement_id)
-            if movement.transfer_id is not None:
+            if (movement.transfer_id is not None) != convert:
                 raise WrongKind
+            if convert:
+                _delete_other_half(session, movement)
+                movement.transfer_id = None
             opening_date = _get_account(session, movement.account_id).opening_date
             new = check(opening_date, movement if movement.reconciled else None)
             movement.sqlmodel_update(asdict(new))
@@ -143,27 +152,33 @@ class AccountStore:
             half, other = (Movement(payee="", category=TRANSFER) for _ in range(2))
             half.account_id = account_id
             _fill_in(half, other, new)
-            session.add(half)
-            session.flush()  # Gives the half its id, without finishing the save.
-            half.transfer_id = other.transfer_id = half.id
-            session.add(other)
-            return _save_movement(session, half)
+            return _save_both(session, half, other)
 
     def update_transfer(
         self,
         movement_id: int,
-        check: Callable[[Account, list[Account], SavedTransfer], NewTransfer],
+        check: Callable[[Account, list[Account], SavedTransfer | None], NewTransfer],
+        convert: bool = False,
     ) -> Movement:
-        """Change both halves, from either one. Its account stays, the other one can change."""
+        """Change both halves, from either one. Its account stays, the other one can change.
+
+        With convert, a normal movement becomes one half of a new transfer.
+        """
         with self._reserved() as session:
             half = _get_movement(session, movement_id)
-            if half.transfer_id is None:
+            if (half.transfer_id is None) != convert:
                 raise WrongKind
-            other = _other_half(session, half)
+            if convert:
+                if half.reconciled:
+                    raise MovementReconciled([])
+                other, saved = Movement(category=TRANSFER, payee=""), None
+                half.category, half.payee = TRANSFER, ""
+            else:
+                other = _other_half(session, half)
+                saved = _saved(session, half, other)
             account = _get_account(session, half.account_id)
-            _fill_in(half, other, check(account, _accounts(session), _saved(session, half, other)))
-            session.add(other)
-            return _save_movement(session, half)
+            _fill_in(half, other, check(account, _accounts(session), saved))
+            return _save_both(session, half, other)
 
     def set_reconciled(
         self, movement_id: int, reconciled: bool, check: Callable[[date], None]
@@ -181,10 +196,7 @@ class AccountStore:
             if movement is None:
                 return
             if movement.transfer_id is not None:
-                other = _other_half(session, movement)
-                if reconciled_in := _saved(session, movement, other).reconciled_in:
-                    raise MovementReconciled(reconciled_in)
-                session.delete(other)
+                _delete_other_half(session, movement)
             elif movement.reconciled:
                 raise MovementReconciled([])
             session.delete(movement)
@@ -276,6 +288,24 @@ def _fill_in(half: Movement, other: Movement, new: NewTransfer) -> None:
     other.account_id = new.to_account if goes_out else new.from_account
     for each in (half, other):
         each.date, each.amount_cents, each.note = new.date, new.amount_cents, new.note
+
+
+def _delete_other_half(session: Session, half: Movement) -> None:
+    """Refused while either half is reconciled."""
+    other = _other_half(session, half)
+    if reconciled_in := _saved(session, half, other).reconciled_in:
+        raise MovementReconciled(reconciled_in)
+    session.delete(other)
+
+
+def _save_both(session: Session, half: Movement, other: Movement) -> Movement:
+    """Save both halves together. Returns the first one."""
+    session.add(half)
+    session.flush()  # Gives a new half its id, without finishing the save.
+    if half.transfer_id is None:
+        half.transfer_id = other.transfer_id = half.id
+    session.add(other)
+    return _save_movement(session, half)
 
 
 def _save_movement(session: Session, movement: Movement) -> Movement:

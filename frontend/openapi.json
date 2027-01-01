@@ -333,6 +333,7 @@
     "/api/movements/{movement_id}": {
       "put": {
         "summary": "Update Movement",
+        "description": "With convert, a transfer becomes a normal movement of the same account.",
         "operationId": "updateMovement",
         "parameters": [
           {
@@ -342,6 +343,16 @@
             "schema": {
               "type": "integer",
               "title": "Movement Id"
+            }
+          },
+          {
+            "name": "convert",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Convert"
             }
           }
         ],
@@ -521,6 +532,7 @@
     "/api/movements/{movement_id}/transfer": {
       "put": {
         "summary": "Update Transfer",
+        "description": "With convert, a normal movement becomes a transfer.",
         "operationId": "updateTransfer",
         "parameters": [
           {
@@ -530,6 +542,16 @@
             "schema": {
               "type": "integer",
               "title": "Movement Id"
+            }
+          },
+          {
+            "name": "convert",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Convert"
             }
           }
         ],

@@ -125,3 +125,79 @@ test('adds, edits, reconciles and deletes a transfer with the keyboard', async (
   await expect(balance).toContainText('-80.000,00')
   await expect(page.getByText('No movements yet. Add the first one.')).toBeVisible()
 })
+
+test('turns a movement into a transfer and back with the keyboard', async ({ page, request }) => {
+  const ids: number[] = []
+  for (const account of [
+    { nickname: 'Turn bank', type: 'savings', opening_balance: '100.000' },
+    { nickname: 'Turn card', type: 'credit_card', opening_balance: '80.000' },
+  ]) {
+    const created = await request.post('/api/accounts', {
+      data: { ...account, currency: 'ARS', opening_date: '01/12/2026' },
+    })
+    ids.push((await created.json()).id)
+  }
+  const [bank, card] = ids
+  const added = await request.post(`/api/accounts/${bank}/movements`, {
+    data: {
+      direction: 'money_out',
+      date: '05/12/2026',
+      amount: '50.000,50',
+      payee: 'Card payment',
+      category: 'Not spending',
+    },
+  })
+  expect(added.status()).toBe(201)
+
+  const press = (key: string) => page.keyboard.press(key)
+  const balance = page.getByText('Current balance').locator('..')
+  const row = page.getByRole('region', { name: 'Movements' }).getByRole('row').nth(1)
+  const edit = row.getByRole('button', { name: /^Edit/ })
+  const dialog = page.getByRole('dialog')
+
+  // Into a transfer.
+  await page.goto(`/#/accounts/${bank}`)
+  await edit.focus()
+  await press('Enter')
+  await expect(dialog.getByLabel('Money out')).toBeFocused()
+  await press('ArrowDown')
+  await press('ArrowDown')
+  await expect(dialog.getByLabel('Transfer')).toBeChecked()
+  await expect(dialog.getByRole('status')).toContainText('Otherwise it counts twice.')
+  await dialog.getByLabel('To', { exact: true }).focus()
+  await page.keyboard.type('Turn c')
+  await press('Tab')
+  await expect(dialog.getByLabel('Note (optional)')).toBeFocused()
+  await press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect(edit).toBeFocused()
+  await expect(row).toContainText('To Turn card')
+  await expect(balance).toContainText('49.999,50')
+  await page.goto(`/#/accounts/${card}`)
+  await expect(row).toContainText('From Turn bank')
+  await expect(balance).toContainText('-29.999,50')
+
+  // Back into a movement, from the bank.
+  await page.goto(`/#/accounts/${bank}`)
+  await expect(row).toContainText('To Turn card')
+  await edit.focus()
+  await press('Enter')
+  await expect(dialog.getByLabel('Transfer')).toBeFocused()
+  await press('ArrowUp')
+  await press('ArrowUp')
+  await expect(dialog.getByLabel('Money out')).toBeChecked()
+  await expect(dialog.getByRole('status')).toContainText('disappear from Turn card.')
+  await dialog.getByLabel('Payee').focus()
+  await page.keyboard.type('Corner shop')
+  await press('Tab')
+  await page.keyboard.type('Gro')
+  await press('Tab')
+  await press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect(edit).toBeFocused()
+  await expect(row).toContainText('Groceries')
+  await expect(balance).toContainText('49.999,50')
+  await page.goto(`/#/accounts/${card}`)
+  await expect(page.getByText('No movements yet. Add the first one.')).toBeVisible()
+  await expect(balance).toContainText('-80.000,00')
+})

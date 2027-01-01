@@ -46,9 +46,8 @@ type Props = {
 // A transfer has the same form, with From and To in place of payee and category.
 export default function MovementForm({ account, accounts, options, movement, onSaved }: Props) {
   const wasTransfer = Boolean(movement?.other_side)
-  const [kind, setKind] = useState<Kind | undefined>(
-    wasTransfer ? 'transfer' : movement?.direction,
-  )
+  const initialKind: Kind | undefined = wasTransfer ? 'transfer' : movement?.direction
+  const [kind, setKind] = useState(initialKind)
   const [category, setCategory] = useState(movement?.category ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState('')
@@ -57,6 +56,7 @@ export default function MovementForm({ account, accounts, options, movement, onS
 
   const isTransfer = kind === 'transfer'
   const word = isTransfer ? 'transfer' : 'movement'
+  const converts = movement !== undefined && isTransfer !== wasTransfer
   const locked = movement?.reconciled || movement?.other_side?.reconciled
 
   // When new errors arrive, move to the first wrong field.
@@ -71,6 +71,9 @@ export default function MovementForm({ account, accounts, options, movement, onS
     setCategory('')
   }
 
+  // Tells the backend that the change of kind is on purpose, and not an old form in another tab.
+  const conversion = converts ? { query: { convert: true } } : {}
+
   function sendMovement(text: (field: string) => string) {
     const body = {
       direction: text('direction'),
@@ -81,7 +84,7 @@ export default function MovementForm({ account, accounts, options, movement, onS
       note: text('note'),
     }
     return movement
-      ? updateMovement({ path: { movement_id: movement.id }, body })
+      ? updateMovement({ path: { movement_id: movement.id }, body, ...conversion })
       : createMovement({ path: { account_id: account.id }, body })
   }
 
@@ -94,7 +97,7 @@ export default function MovementForm({ account, accounts, options, movement, onS
       note: text('note'),
     }
     return movement
-      ? updateTransfer({ path: { movement_id: movement.id }, body })
+      ? updateTransfer({ path: { movement_id: movement.id }, body, ...conversion })
       : createTransfer({ path: { account_id: account.id }, body })
   }
 
@@ -131,36 +134,40 @@ export default function MovementForm({ account, accounts, options, movement, onS
         <LockedMovement account={account} movement={movement} errors={errors} />
       ) : (
         <>
-          {/* A transfer stays a transfer, so its edit form doesn't ask. */}
-          {!wasTransfer && (
-            <fieldset className="grid gap-2" aria-describedby="direction-error">
-              <legend className="mb-2 text-sm font-medium">Direction</legend>
-              <div className="flex gap-6">
-                <Choice
-                  name="direction"
-                  value="money_out"
-                  label="Money out"
-                  initial={movement?.direction}
-                  onChoose={() => choose('money_out')}
-                />
-                <Choice
-                  name="direction"
-                  value="money_in"
-                  label="Money in"
-                  initial={movement?.direction}
-                  onChoose={() => choose('money_in')}
-                />
-                {!movement && (
-                  <Choice
-                    name="direction"
-                    value="transfer"
-                    label="Transfer"
-                    onChoose={() => choose('transfer')}
-                  />
-                )}
-              </div>
-              <FieldError field="direction" errors={errors} />
-            </fieldset>
+          <fieldset className="grid gap-2" aria-describedby="direction-error">
+            <legend className="mb-2 text-sm font-medium">Direction</legend>
+            <div className="flex gap-6">
+              <Choice
+                name="direction"
+                value="money_out"
+                label="Money out"
+                initial={initialKind}
+                onChoose={() => choose('money_out')}
+              />
+              <Choice
+                name="direction"
+                value="money_in"
+                label="Money in"
+                initial={initialKind}
+                onChoose={() => choose('money_in')}
+              />
+              <Choice
+                name="direction"
+                value="transfer"
+                label="Transfer"
+                initial={initialKind}
+                onChoose={() => choose('transfer')}
+              />
+            </div>
+            <FieldError field="direction" errors={errors} />
+          </fieldset>
+
+          {converts && (
+            <p role="status" className="text-sm">
+              {isTransfer
+                ? 'If this transfer was also recorded in the other account, delete that movement there. Otherwise it counts twice.'
+                : `It will stay only in ${account.nickname}, and disappear from ${movement.other_side?.nickname}.`}
+            </p>
           )}
 
           <div className="grid gap-2">

@@ -1,6 +1,6 @@
 # Architecture: overview
 
-How MoneyBriz is designed, and why. It describes the app as it is after the first part of slice 2b: accounts, their income and spending, and transfers between them can be recorded, edited and deleted, balances are calculated, and the data has backups.
+How MoneyBriz is designed, and why. It describes the app as it is after slice 2b: accounts, their income and spending, and transfers between them can be recorded, edited and deleted, balances are calculated, and the data has backups.
 
 | You want to know | Read |
 |---|---|
@@ -102,6 +102,7 @@ Each decision is recorded with its reason and the alternatives. These shape the 
 | Three concrete design rules, instead of "follow SOLID" | [A16](../decisions/design-rules.md#a16) |
 | What the API sends back has its own file | [A17](../decisions/design-rules.md#a17) |
 | A transfer is two linked movements | [A18](../decisions/002b-transfers.md#a18) |
+| Converting must be asked for explicitly | [A19](../decisions/002b-transfers.md#a19) |
 | Listen on 127.0.0.1 only, and test it | [S1](../decisions/000-setup.md#s1) |
 | A deleted account's number is never reused | [S8](../decisions/001a-edit-accounts.md#s8) |
 | Copies stay on the same disk | [S9](../decisions/001b-backup.md#s9) |
@@ -112,7 +113,6 @@ All of them are in [`docs/decisions/`](../decisions/).
 ## 6. Planned
 None of this exists yet, so the other pages don't describe it. The [brief](../product-brief-moneybriz.md#6-version-1-scope) has the details.
 
-- Turning a movement into a transfer, and back (second part of slice 2b)
 - Importing movements from a file (slice 3)
 - Payee rules (slice 4)
 - Spending by category, and balances per currency (slice 5)

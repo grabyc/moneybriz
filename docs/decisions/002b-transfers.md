@@ -10,6 +10,7 @@ alternatives for the ones worth reusing.
 | ID | Decision | Source | Importance |
 |---|---|---|---|
 | [A18](#a18) | A transfer is two linked movements | Claude, approved by the owner | High |
+| [A19](#a19) | Converting must be asked for explicitly | Claude (build) | Medium |
 | [F13](#f13) | Money below zero is shown, not announced | Owner | Medium |
 | [T15](#t15) | Every balance check also compares the two halves | Claude (build) | High |
 
@@ -23,6 +24,13 @@ alternatives for the ones worth reusing.
 - **Trade-off:** date, amount and note are stored twice, so the two halves could disagree. One function, `_fill_in` in `storage.py`, writes both, always in the same save. The address for normal movements refuses to edit half a transfer.
 - **Going back:** an older version of the app opens the file, but shows transfers without a payee, and could delete only one half.
 - **AI SDLC importance: High.** The shape of the data decides how much code changes later. Ask for the alternative and its cost before approving the plan, because it's expensive to change once real data exists.
+
+### A19
+**Converting must be asked for explicitly**
+- **What:** turning a movement into a transfer, or back, needs `convert=true` in the request. Otherwise the app refuses, and says to reload the page.
+- **Why:** converting back deletes the other half. A form left open in another tab could do that without anyone noticing.
+- **Alternatives:** let the last save win, as with other edits.
+- **AI SDLC importance: Medium.** "The last save wins" is fine for one field, but not when a save deletes something in another account. Ask what an old form can destroy.
 
 ## Functional decisions
 

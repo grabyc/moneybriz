@@ -235,7 +235,7 @@ test.each([
   vi.mocked(updateTransfer).mockResolvedValue({ data: payment } as never)
   const form = await openEdit(name)
 
-  expect(form.queryByRole('radio')).toBeNull() // A transfer stays a transfer, for now.
+  expect((form.getByLabelText('Transfer') as HTMLInputElement).checked).toBe(true)
   expect(chosen(form.getByLabelText('From'))).toBe(from)
   expect(chosen(form.getByLabelText('To'))).toBe(to)
   expect(valueOf(form.getByLabelText('Amount'))).toBe(amount)
@@ -252,10 +252,85 @@ test.each([
   expect(updateMovement).not.toHaveBeenCalled()
 })
 
-test('a normal movement is not offered as a transfer when editing', async () => {
+test('turns a movement into a transfer, keeping date, amount and note', async () => {
+  vi.mocked(updateTransfer).mockResolvedValue({ data: payment } as never)
   const form = await openEdit('Corner shop', 'Edit movement')
-  expect(form.getAllByRole('radio')).toHaveLength(2)
-  expect(form.queryByLabelText('Transfer')).toBeNull()
+  const note =
+    'If this transfer was also recorded in the other account, delete that movement there. Otherwise it counts twice.'
+  expect(form.queryByText(note)).toBeNull()
+
+  fireEvent.click(form.getByLabelText('Transfer'))
+  expect(form.getByText(note)).toBeTruthy()
+  expect(chosen(form.getByLabelText('From'))).toBe('Main bank')
+  expect(chosen(form.getByLabelText('To'))).toBe('Choose an account')
+  type(form.getByLabelText('To'), '3')
+  fireEvent.click(form.getByRole('button', { name: 'Save changes' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(updateTransfer).toHaveBeenCalledWith({
+    path: { movement_id: 3 },
+    query: { convert: true },
+    body: {
+      from_account: '1',
+      to_account: '3',
+      date: '05/01/2027',
+      amount: '50.000,50',
+      note: 'January',
+    },
+  })
+  expect(updateMovement).not.toHaveBeenCalled()
+})
+
+test('money in fills in To', async () => {
+  cleanup()
+  pageReturns({ ...page, movements: [{ ...groceries, direction: 'money_in', category: 'Salary' }] })
+  render(<App />)
+  const form = await openEdit('Corner shop', 'Edit movement')
+  fireEvent.click(form.getByLabelText('Transfer'))
+
+  expect(chosen(form.getByLabelText('From'))).toBe('Choose an account')
+  expect(chosen(form.getByLabelText('To'))).toBe('Main bank')
+})
+
+test('turns a transfer into a movement of this account', async () => {
+  vi.mocked(updateMovement).mockResolvedValue({ data: groceries } as never)
+  const form = await openEdit('To Visa')
+  fireEvent.click(form.getByLabelText('Money out'))
+
+  expect(form.getByText('It will stay only in Main bank, and disappear from Visa.')).toBeTruthy()
+  expect(valueOf(form.getByLabelText('Payee'))).toBe('')
+  expect(chosen(form.getByLabelText('Category'))).toBe('Choose a category')
+  type(form.getByLabelText('Payee'), 'Corner shop')
+  type(form.getByLabelText('Category'), 'Groceries')
+  fireEvent.click(form.getByRole('button', { name: 'Save changes' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(updateMovement).toHaveBeenCalledWith({
+    path: { movement_id: 1 },
+    query: { convert: true },
+    body: {
+      direction: 'money_out',
+      date: '05/01/2027',
+      amount: '50.000,50',
+      payee: 'Corner shop',
+      category: 'Groceries',
+      note: 'January',
+    },
+  })
+  expect(updateTransfer).not.toHaveBeenCalled()
+})
+
+test('going back to the first choice converts nothing', async () => {
+  vi.mocked(updateTransfer).mockResolvedValue({ data: payment } as never)
+  const form = await openEdit('To Visa')
+  fireEvent.click(form.getByLabelText('Money in'))
+  fireEvent.click(form.getByLabelText('Transfer'))
+
+  expect(form.queryByText(/It will stay only in/)).toBeNull()
+  expect(chosen(form.getByLabelText('To'))).toBe('Visa')
+  fireEvent.click(form.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(vi.mocked(updateTransfer).mock.calls[0][0]).not.toHaveProperty('query')
 })
 
 test.each([

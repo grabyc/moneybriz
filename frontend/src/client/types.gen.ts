@@ -692,7 +692,12 @@ export type UpdateMovementData = {
          */
         movement_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Convert
+         */
+        convert?: boolean;
+    };
     url: '/api/movements/{movement_id}';
 };
 
@@ -772,7 +777,12 @@ export type UpdateTransferData = {
          */
         movement_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Convert
+         */
+        convert?: boolean;
+    };
     url: '/api/movements/{movement_id}/transfer';
 };
 

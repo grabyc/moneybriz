@@ -69,10 +69,10 @@ On 31/12/2026: Main bank 100.000,00 and Reserve 20.000,00 (savings, ARS); Visa 8
 - The app stops while saving: both sides are saved, or neither.
 
 ## Acceptance checks
-- [ ] AC1: All 19 examples pass as automated tests.
-- [ ] AC2: Every edge case has an automated test.
-- [ ] AC3: Record, edit, convert and delete work with only the keyboard, in a real browser.
-- [ ] AC4: `docs/architecture/` describes the change to the data and how existing data is updated.
+- [x] AC1: All 19 examples pass as automated tests.
+- [x] AC2: Every edge case has an automated test.
+- [x] AC3: Record, edit, convert and delete work with only the keyboard, in a real browser.
+- [x] AC4: `docs/architecture/` describes the change to the data and how existing data is updated.
 
 ## Owner decisions (2027-01-01)
 

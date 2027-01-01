@@ -27,7 +27,7 @@ export default function MovementFields(props: Props) {
           name="payee"
           autoComplete="off"
           list="payees"
-          defaultValue={movement?.payee}
+          defaultValue={movement?.other_side ? '' : movement?.payee}
           {...describe('payee', errors)}
         />
         {/* The browser suggests these while you type, whatever the capitals. */}
