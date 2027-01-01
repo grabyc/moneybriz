@@ -1,4 +1,4 @@
-"""Spec 002b: every example, and the edge cases the backend decides. Converting comes apart."""
+"""Spec 002b: every example, and the edge cases the backend decides."""
 
 import sqlite3
 from contextlib import closing
@@ -105,6 +105,20 @@ class App:
 
     def edit(self, half: int, **changes: str):
         return self.client.put(f"/api/movements/{half}/transfer", json={**PAYMENT, **changes})
+
+    def record(self, form: dict, account: int = MAIN) -> int:
+        """Record a normal movement. Returns its id."""
+        response = self.client.post(f"/api/accounts/{account}/movements", json=form)
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+
+    def to_transfer(self, movement: int, **changes: str):
+        url = f"/api/movements/{movement}/transfer?convert=true"
+        return self.client.put(url, json={**PAYMENT, **changes})
+
+    def to_movement(self, half: int, **changes: str):
+        url = f"/api/movements/{half}?convert=true"
+        return self.client.put(url, json={**GROCERIES, "amount": "50.000,50", **changes})
 
     def delete(self, half: int):
         return self.client.delete(f"/api/movements/{half}")
@@ -584,3 +598,183 @@ def test_nobody_else_can_write_between_the_check_and_the_save(app: App, monkeypa
 
     assert app.edit(app.transfer(), amount="40.000,00").status_code == 200
     assert refused == [True] * 2
+
+
+# Converting. These changes move the net total, so they read balances without checking it.
+
+
+def balances(app: App) -> tuple[str, str]:
+    check_halves(app.db_path)
+    main, visa = (app.page(id)["account"]["current_balance"]["amount"] for id in (MAIN, VISA))
+    return main, visa
+
+
+NOT_SPENDING = {
+    **GROCERIES,
+    "amount": "50.000,50",
+    "payee": "Visa payment",
+    "category": "Not spending",
+    "note": "January",
+}
+
+
+def test_example_16_a_movement_becomes_a_transfer(app: App):
+    movement = app.record(NOT_SPENDING)
+    assert balances(app) == ("49.999,50", "-80.000,00")
+    response = app.to_transfer(movement, note="January")
+
+    assert response.status_code == 200
+    assert response.json()["id"] == movement  # The same movement, so its place in the day stays.
+    assert (app.balance(MAIN), app.balance(VISA)) == ("49.999,50", "-29.999,50")
+    [out], [into] = app.listed(MAIN), app.listed(VISA)
+    assert [(m["payee"], m["category"], m["note"]) for m in (out, into)] == [
+        ("To Visa", "Transfer", "January"),
+        ("From Main bank", "Transfer", "January"),
+    ]
+    assert into["reconciled"] is False
+    assert app.client.get("/api/movement-options").json()["payees"] == []
+
+
+def test_money_in_becomes_a_transfer_into_this_account(app: App):
+    received = {**NOT_SPENDING, "direction": "money_in", "category": "Not income"}
+    movement = app.record(received, VISA)
+    assert app.to_transfer(movement).status_code == 200
+
+    assert (app.balance(MAIN), app.balance(VISA)) == ("49.999,50", "-29.999,50")
+    assert app.listed(VISA)[0]["payee"] == "From Main bank"
+
+
+def test_a_transfer_recorded_in_both_accounts_counts_twice_until_one_is_deleted(app: App):
+    movement = app.record(NOT_SPENDING)
+    duplicate = app.record(
+        {**NOT_SPENDING, "direction": "money_in", "category": "Not income"}, VISA
+    )
+    app.to_transfer(movement)
+    assert balances(app) == ("49.999,50", "20.001,00")
+
+    app.delete(duplicate)
+    assert (app.balance(MAIN), app.balance(VISA)) == ("49.999,50", "-29.999,50")
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [(MAIN, ("49.999,50", "-80.000,00")), (VISA, ("100.000,00", "-130.000,50"))],
+)
+def test_example_17_a_transfer_becomes_a_movement_of_the_open_page(
+    app: App, page: int, expected: tuple
+):
+    app.transfer(note="January")
+    half = app.half(page)
+    response = app.to_movement(half, note="January")
+
+    assert response.status_code == 200
+    assert balances(app) == expected
+    [movement] = app.listed(page)
+    assert movement["id"] == half
+    assert movement["payee"] == "Corner shop"
+    assert movement["category"] == "Groceries"
+    assert movement["note"] == "January"
+    assert movement["other_side"] is None
+    assert app.listed(VISA if page == MAIN else MAIN) == []
+
+
+def test_converting_back_and_forth(app: App):
+    movement = app.record(NOT_SPENDING)
+    for _ in range(2):
+        assert app.to_transfer(movement).status_code == 200
+        assert (app.balance(MAIN), app.balance(VISA)) == ("49.999,50", "-29.999,50")
+        assert app.to_movement(movement).status_code == 200
+        assert balances(app) == ("49.999,50", "-80.000,00")
+    # Also from the half that was added second.
+    app.to_transfer(movement)
+    visa = app.half(VISA)
+    app.to_movement(visa)
+    assert app.to_transfer(visa).status_code == 200
+    assert (app.balance(MAIN), app.balance(VISA)) == ("49.999,50", "-29.999,50")
+
+
+@pytest.mark.parametrize("page", [MAIN, VISA])
+def test_example_12_a_reconciled_transfer_is_not_converted(ticked: App, page: int):
+    response = ticked.to_movement(ticked.half(page))
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "text": "This transfer is reconciled in Main bank. Untick Reconciled there first."
+    }
+    assert ticked.balance(VISA) == "-29.999,50"
+
+
+def test_example_12_a_reconciled_movement_is_not_converted(app: App):
+    movement = app.record(NOT_SPENDING)
+    app.mark(movement)
+    response = app.to_transfer(movement)
+
+    assert response.status_code == 409
+    assert response.json() == {"text": "This movement is reconciled. Untick Reconciled first."}
+    assert app.listed(VISA) == []
+
+
+def test_converting_follows_the_same_rules(app: App):
+    movement = app.record(NOT_SPENDING)
+    assert app.to_transfer(movement, to_account=str(DOLLARS)).json() == {
+        "errors": {"to_account": "Both accounts must have the same currency."}
+    }
+    payment = app.transfer()
+    assert app.to_movement(payment, payee="", category="Transfer").json() == {
+        "errors": {"payee": "Enter a payee.", "category": "Choose a category."}
+    }
+    assert len(app.listed(MAIN)) == 2
+    assert len(app.listed(VISA)) == 1
+
+
+def test_converted_already_in_another_tab(app: App):
+    """A form opened before the change must not undo it."""
+    movement = app.record(NOT_SPENDING)
+    app.to_transfer(movement)
+    for response in (
+        app.to_transfer(movement),
+        app.client.put(f"/api/movements/{movement}", json=NOT_SPENDING),
+    ):
+        assert response.status_code == 409
+        assert response.json() == {"text": "This is a transfer now. Reload the page to edit it."}
+    assert len(app.listed(VISA)) == 1
+
+    app.to_movement(movement)
+    for response in (app.to_movement(movement), app.edit(movement)):
+        assert response.status_code == 409
+        assert response.json() == {
+            "text": "This is not a transfer now. Reload the page to edit it."
+        }
+    assert app.listed(VISA) == []
+
+
+def test_converting_what_was_deleted_in_another_tab(app: App):
+    payment = app.transfer()
+    app.delete(payment)
+
+    for response in (app.to_movement(payment), app.to_transfer(payment)):
+        assert response.status_code == 404
+        assert response.json() == {"text": "This movement no longer exists."}
+
+
+@pytest.mark.parametrize("to_transfer", [True, False])
+def test_an_interrupted_conversion_changes_nothing(app: App, to_transfer: bool):
+    movement = app.record(NOT_SPENDING) if to_transfer else app.transfer()
+    before = app.listed(MAIN), app.listed(VISA)
+    written = []
+
+    def crash_on_the_second(_connection, _cursor, statement, *_):
+        if statement.startswith(("INSERT INTO movement", "UPDATE movement", "DELETE")):
+            written.append(statement)
+            if len(written) == 2:
+                raise RuntimeError("the computer stopped")
+
+    event.listen(Engine, "after_cursor_execute", crash_on_the_second)
+    try:
+        response = app.to_transfer(movement) if to_transfer else app.to_movement(movement)
+    finally:
+        event.remove(Engine, "after_cursor_execute", crash_on_the_second)
+
+    assert response.status_code == 500
+    assert len(written) == 2
+    assert (app.listed(MAIN), app.listed(VISA)) == before

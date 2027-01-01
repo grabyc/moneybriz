@@ -22,6 +22,7 @@ What every part must respect, how quality is checked, and what is not solved yet
 | The account or movement was deleted meanwhile | A message that it no longer exists |
 | An account with movements is deleted | Refused, saying how many movements it has |
 | A reconciled movement is deleted, or its direction, date or amount changes | Refused, saying to untick it first. For a transfer, it names the account where it is ticked |
+| A movement became a transfer in another tab, or the other way round | Refused, saying to reload the page |
 | The app isn't running | The page says so, and keeps what was typed |
 | The data is damaged, or the copy fails | The app doesn't start, and the terminal explains how to restore |
 

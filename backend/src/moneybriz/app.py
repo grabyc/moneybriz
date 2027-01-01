@@ -43,6 +43,9 @@ from moneybriz.views import (
 
 ACCOUNT_GONE = "This account no longer exists."
 MOVEMENT_GONE = "This movement no longer exists."
+# Another tab converted it. Saving anyway could undo that without anyone noticing.
+A_TRANSFER_NOW = "This is a transfer now. Reload the page to edit it."
+NOT_A_TRANSFER_NOW = "This is not a transfer now. Reload the page to edit it."
 
 
 class Message(BaseModel):
@@ -98,7 +101,7 @@ def message(text: str, status_code: int) -> JSONResponse:
     return JSONResponse({"text": text}, status_code=status_code)
 
 
-def not_deleted(reconciled_in: list[str]) -> str:
+def untick_first(reconciled_in: list[str]) -> str:
     if not reconciled_in:
         return "This movement is reconciled. Untick Reconciled first."
     where = " and ".join(reconciled_in)
@@ -220,21 +223,25 @@ def create_app(
         response_model=MovementView,
         responses={400: {"model": FormErrors}, 404: {"model": Message}, 409: {"model": Message}},
     )
-    def update_movement(movement_id: int, form: MovementForm):
+    def update_movement(movement_id: int, form: MovementForm, convert: bool = False):
+        """With convert, a transfer becomes a normal movement of the same account."""
         try:
             movement = store.update_movement(
                 movement_id,
                 lambda opening_date, reconciled: read_movement(
                     form.model_dump(), today(), opening_date, reconciled
                 ),
+                convert,
             )
             return movement_view(movement, None)
         except InvalidMovement as invalid:
             return invalid_form(invalid)
         except MovementGone:
             return message(MOVEMENT_GONE, 404)
+        except MovementReconciled as error:
+            return message(untick_first(error.reconciled_in), 409)
         except WrongKind:
-            return message("This is a transfer now. Reload the page to edit it.", 409)
+            return message(NOT_A_TRANSFER_NOW if convert else A_TRANSFER_NOW, 409)
 
     @app.post(
         "/api/accounts/{account_id}/transfers",
@@ -263,21 +270,25 @@ def create_app(
         response_model=MovementView,
         responses={400: {"model": FormErrors}, 404: {"model": Message}, 409: {"model": Message}},
     )
-    def update_transfer(movement_id: int, form: TransferForm):
+    def update_transfer(movement_id: int, form: TransferForm, convert: bool = False):
+        """With convert, a normal movement becomes a transfer."""
         try:
             half = store.update_transfer(
                 movement_id,
                 lambda account, accounts, saved: read_transfer(
                     form.model_dump(), today(), account, accounts, saved
                 ),
+                convert,
             )
             return movement_view(half, store.other_side(half))
         except InvalidMovement as invalid:
             return invalid_form(invalid)
         except MovementGone:
             return message(MOVEMENT_GONE, 404)
+        except MovementReconciled as error:
+            return message(untick_first(error.reconciled_in), 409)
         except WrongKind:
-            return message("This is not a transfer now. Reload the page to edit it.", 409)
+            return message(A_TRANSFER_NOW if convert else NOT_A_TRANSFER_NOW, 409)
 
     @app.put(
         "/api/movements/{movement_id}/reconciled",
@@ -306,7 +317,7 @@ def create_app(
         try:
             store.delete_movement(movement_id)
         except MovementReconciled as error:
-            return message(not_deleted(error.reconciled_in), 409)
+            return message(untick_first(error.reconciled_in), 409)
 
     # Mounted last: "/" matches every path, so API routes must come first.
     if dist_dir is not None:

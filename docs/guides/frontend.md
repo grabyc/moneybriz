@@ -346,6 +346,12 @@ Date, amount and note are always there, so what was typed in them stays when you
 ```
 The browser shows these while you type in the field that has `list="payees"`. Any other text is accepted too.
 
+**Adding something only sometimes**
+```tsx
+const conversion = converts ? { query: { convert: true } } : {}
+```
+`...conversion` then adds it to the request, or adds nothing when the object is empty. `converts` is true when the choice is no longer the one the movement was saved with.
+
 ### TransferFields.tsx: two fields from one fact
 
 ```tsx

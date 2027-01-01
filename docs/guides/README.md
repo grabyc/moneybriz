@@ -1,7 +1,7 @@
 # Guide: the whole picture
 
 For someone who knows basic Python but is new to web apps, React, TypeScript and GitHub Actions.
-These guides describe the repo as it is after the first part of slice 2b, when accounts, income, spending and transfers can be recorded, and the data has backups. Open each file next to the guide as you read.
+These guides describe the repo as it is after slice 2b, when accounts, income, spending and transfers can be recorded, and the data has backups. Open each file next to the guide as you read.
 
 **Which guide to read**
 | You want to | Read |
@@ -67,9 +67,9 @@ In `backend/src/moneybriz/money.py`, find the last line of `format_amount` and c
 
 | Check | Result | Why |
 |---|---|---|
-| pytest | About 70 fail | They expect the exact format |
+| pytest | More than 70 fail | They expect the exact format |
 | Vitest | Passes | It uses a fake API with its own amounts |
-| Playwright | 4 of 5 tests fail | The first gets `-80 000,00` from the real API |
+| Playwright | 5 of 6 tests fail | The first gets `-80 000,00` from the real API |
 
 </details>
 

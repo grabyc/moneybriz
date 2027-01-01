@@ -86,6 +86,8 @@ export const deleteMovement = <ThrowOnError extends boolean = false>(options: Op
 
 /**
  * Update Movement
+ *
+ * With convert, a transfer becomes a normal movement of the same account.
  */
 export const updateMovement = <ThrowOnError extends boolean = false>(options: Options<UpdateMovementData, ThrowOnError>): RequestResult<UpdateMovementResponses, UpdateMovementErrors, ThrowOnError> => (options.client ?? client).put<UpdateMovementResponses, UpdateMovementErrors, ThrowOnError>({
     url: '/api/movements/{movement_id}',
@@ -110,6 +112,8 @@ export const createTransfer = <ThrowOnError extends boolean = false>(options: Op
 
 /**
  * Update Transfer
+ *
+ * With convert, a normal movement becomes a transfer.
  */
 export const updateTransfer = <ThrowOnError extends boolean = false>(options: Options<UpdateTransferData, ThrowOnError>): RequestResult<UpdateTransferResponses, UpdateTransferErrors, ThrowOnError> => (options.client ?? client).put<UpdateTransferResponses, UpdateTransferErrors, ThrowOnError>({
     url: '/api/movements/{movement_id}/transfer',

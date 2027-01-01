@@ -57,7 +57,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_totals.py` | The examples of spec 002c, and the total after each kind of change |
 | `test_running_balance.py` | The examples of spec 002d |
 | `test_reconciled.py` | The examples and edge cases of spec 002e, including older data files |
-| `test_transfers.py` | The examples and edge cases of spec 002b, except converting |
+| `test_transfers.py` | The examples and edge cases of spec 002b |
 | `test_backup.py`, `test_restore.py` | The examples and edge cases of spec 001b |
 | `test_app.py` | The test message, and serving the built page |
 | `test_main.py` | The app listens on this computer only |
@@ -257,6 +257,13 @@ This is in `transfers.py`. The name isn't stored, so a new nickname appears at o
 def same_currency[P: Party](account: Party, accounts: Iterable[P]) -> list[P]:
 ```
 `[P: Party]` means: whatever kind of account comes in, the same kind comes out, as long as it has the fields of `Party`. The rules can then work with database rows without knowing about the database.
+
+**Turning one into the other**
+```python
+if (movement.transfer_id is not None) != convert:
+    raise WrongKind
+```
+The page sends `convert=true` only when you change the choice in the form. Suppose another tab turned the movement into a transfer while your form was open. Your form doesn't ask to convert, so saving it is refused. Without this, an old form would silently delete the other half.
 
 ### Updating an older data file
 
