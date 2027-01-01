@@ -1,6 +1,6 @@
 # Design rules and a smaller app.py
 
-**Spec:** none, because nothing the app does changed | **PR:** (number) | **Result:** same behaviour, all checks pass
+**Spec:** none, because nothing the app does changed | **PR:** #18 | **Result:** same behaviour, all checks pass
 
 ## Outcome
 `CLAUDE.md` has three design rules, taken from SOLID. `app.py` went from 422 to 251 lines: what the
