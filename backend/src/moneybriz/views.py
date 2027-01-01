@@ -23,6 +23,7 @@ from moneybriz.movements import (
     past_and_upcoming,
     running_balances,
 )
+from moneybriz.transfers import OtherSide, describe, same_currency
 
 
 class BalanceView(BaseModel):
@@ -74,6 +75,7 @@ class MovementView(BaseModel):
     category: str
     note: str
     reconciled: bool
+    other_side: OtherSide | None = None  # Only for transfers.
 
 
 class ListedMovement(MovementView):
@@ -82,12 +84,20 @@ class ListedMovement(MovementView):
     balance: BalanceView  # The account's balance after this movement.
 
 
+class TransferAccount(BaseModel):
+    """An account to choose in From and To."""
+
+    id: int
+    nickname: str
+
+
 class AccountPage(BaseModel):
     """One account and its movements, in the order they are shown."""
 
     account: AccountView
     upcoming: list[ListedMovement]
     movements: list[ListedMovement]
+    transfer_accounts: list[TransferAccount]  # In the same currency, this one included.
 
 
 class Categories(BaseModel):
@@ -160,27 +170,35 @@ def accounts_overview(
     )
 
 
-def movement_view(movement: Movement) -> MovementView:
+def movement_view(movement: Movement, other: OtherSide | None) -> MovementView:
     return MovementView(
         id=movement.id,
         direction=movement.direction,
         date=movement.date.strftime(DATE_FORMAT),
         amount=format_amount(movement.amount_cents),
-        payee=movement.payee,
+        payee=describe(movement.direction, other) if other else movement.payee,
         category=movement.category,
         note=movement.note,
         reconciled=movement.reconciled,
+        other_side=other,
     )
 
 
-def account_page(account: Account, movements: list[Movement], today: date) -> AccountPage:
+def account_page(
+    account: Account,
+    movements: list[Movement],
+    other_sides: dict[int, OtherSide],
+    accounts: list[Account],
+    today: date,
+) -> AccountPage:
     past, upcoming = past_and_upcoming(movements, today)
     # Upcoming movements have the latest dates, so they continue from the past ones.
     oldest_first = past + upcoming
     balances = running_balances(account.type, account.opening_balance_cents, oldest_first)
     listed = [
         ListedMovement(
-            **movement_view(movement).model_dump(), balance=balance_view(account.type, cents)
+            **dict(movement_view(movement, other_sides.get(movement.transfer_id))),
+            balance=balance_view(account.type, cents),
         )
         for movement, cents in zip(oldest_first, balances, strict=True)
     ]
@@ -188,4 +206,8 @@ def account_page(account: Account, movements: list[Movement], today: date) -> Ac
         account=view(account, movements, today),
         upcoming=listed[len(past) :],
         movements=listed[: len(past)][::-1],
+        transfer_accounts=[
+            TransferAccount(id=other.id, nickname=other.nickname)
+            for other in same_currency(account, accounts)
+        ],
     )

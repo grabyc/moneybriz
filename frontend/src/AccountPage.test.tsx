@@ -66,11 +66,17 @@ const installment: ListedMovement = {
   note: '',
   balance: { amount: '-96.000,00', is_debt: true, meaning: 'owed' },
 }
-const full: AccountPage = { account: visa, upcoming: [installment], movements: [refund, clothing] }
+const full: AccountPage = {
+  account: visa,
+  upcoming: [installment],
+  movements: [refund, clothing],
+  transfer_accounts: [{ id: 7, nickname: 'Visa' }],
+}
 const empty: AccountPage = {
   account: { ...visa, movement_count: 0 },
   upcoming: [],
   movements: [],
+  transfer_accounts: [{ id: 7, nickname: 'Visa' }],
 }
 
 const OFFLINE = new TypeError('Failed to fetch')

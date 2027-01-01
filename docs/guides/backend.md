@@ -35,15 +35,17 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `money.py` | Turns `150.000,50` into cents and back | Nothing else |
 | `accounts.py` | The account rules: what is valid, what counts as debt, the total per currency | `money.py` |
 | `movements.py` | The movement rules: categories, what is valid, what is upcoming, their order, the current balance and the one after each movement | `accounts.py`, `money.py` |
-| `storage.py` | Saves and loads accounts and movements | `accounts.py`, `movements.py` |
-| `views.py` | What the API sends back: each answer, ready to display | All of the above |
-| `app.py` | The API: receives each request, and chooses the answer or the error | `views.py`, `storage.py`, `accounts.py`, `movements.py` |
+| `transfers.py` | The transfer rules: which accounts, what is locked, how the other account is named | `accounts.py`, `movements.py` |
+| `database.py` | The tables, and how an older data file is updated | Nothing else |
+| `storage.py` | Saves and loads accounts, movements and transfers | `database.py` and the rules |
+| `views.py` | What the API sends back: each answer, ready to display | `database.py` and the rules |
+| `app.py` | The API: receives each request, and chooses the answer or the error | `views.py`, `storage.py` and the rules |
 | `backup.py` | Copies the data file, and puts a copy back | Nothing else |
 | `restore.py` | The questions `./restore.sh` asks in the terminal | `backup.py`, `__main__.py` |
 | `__main__.py` | Starts the app, and decides the address and the data folder | `app.py`, `backup.py` |
 | `export_openapi.py` | Writes the API description used to generate the frontend client | `app.py` |
 
-**Why they are separate:** `money.py`, `accounts.py` and `movements.py` know nothing about the web or the database. You can test a money rule without starting anything, and change how data is saved without touching the rules.
+**Why they are separate:** the **rules** (`money.py`, `accounts.py`, `movements.py` and `transfers.py`) know nothing about the web or the database. You can test a money rule without starting anything, and change how data is saved without touching the rules.
 
 **The tests, in `tests/`**
 | File | What it checks |
@@ -55,6 +57,7 @@ The backend is the Python program that holds the rules and the data. It lives in
 | `test_totals.py` | The examples of spec 002c, and the total after each kind of change |
 | `test_running_balance.py` | The examples of spec 002d |
 | `test_reconciled.py` | The examples and edge cases of spec 002e, including older data files |
+| `test_transfers.py` | The examples and edge cases of spec 002b, except converting |
 | `test_backup.py`, `test_restore.py` | The examples and edge cases of spec 001b |
 | `test_app.py` | The test message, and serving the built page |
 | `test_main.py` | The app listens on this computer only |
@@ -116,7 +119,9 @@ return -cents if sign else cents
 ```
 `80.000` becomes `8000000`: whole cents, as an integer. Decimal numbers in Python (`float`) are not exact: `0.1 + 0.2` gives `0.30000000000000004`. Integers do not have that problem.
 
-### Step 4. Saving: storage.py
+### Step 4. Saving: storage.py and database.py
+
+`storage.py` saves the account as a row of this table, from `database.py`:
 
 ```python
 class Account(SQLModel, table=True):
@@ -162,7 +167,7 @@ Editing follows the same steps with the same rules, with two differences: an acc
 ```python
 __table_args__ = {"sqlite_autoincrement": True}
 ```
-This line in `storage.py` stops the database from giving a deleted account's number to a new one. Otherwise, an old browser tab could change the wrong account.
+This line in `database.py` stops the database from giving a deleted account's number to a new one. Otherwise, an old browser tab could change the wrong account.
 
 ## 4. Movements and the balance
 
@@ -231,14 +236,38 @@ This is in `read_movement`, in `movements.py`. `confirmed` holds the saved direc
 
 `storage.py` gives the saved movement to the check only if it is reconciled, with the data reserved. So a form opened before the mark, in another tab, is refused too.
 
+### Transfers
+
+A transfer is two movements, one in each account, with the same `transfer_id`. So balances and lists need no special case: one half is money out, and the other is money in.
+
+```python
+for each in (half, other):
+    each.date, each.amount_cents, each.note = new.date, new.amount_cents, new.note
+```
+This is in `_fill_in`, in `storage.py`, the only place that writes the details of a transfer. It always writes both halves, and they are saved together, so they can't disagree.
+
+```python
+def describe(direction: str, other: OtherSide) -> str:
+    """Shown in place of a payee."""
+    return f"{'To' if direction == Direction.money_out else 'From'} {other.nickname}"
+```
+This is in `transfers.py`. The name isn't stored, so a new nickname appears at once in every list.
+
+```python
+def same_currency[P: Party](account: Party, accounts: Iterable[P]) -> list[P]:
+```
+`[P: Party]` means: whatever kind of account comes in, the same kind comes out, as long as it has the fields of `Party`. The rules can then work with database rows without knowing about the database.
+
 ### Updating an older data file
 
 ```python
 connection.exec_driver_sql("BEGIN IMMEDIATE")
 columns = connection.exec_driver_sql("PRAGMA table_info(movement)").all()
-if "reconciled" not in [column.name for column in columns]:
+existing = {column.name for column in columns}
+for name, definition in ADDED_COLUMNS.items():
+    if name not in existing:
 ```
-`_update_old_tables` in `storage.py` runs at every start. It asks SQLite which columns the table has, and adds `reconciled` only if it is missing. Everything between `BEGIN` and `commit` happens completely or not at all.
+`_update_old_tables` in `database.py` runs at every start. It asks SQLite which columns the table has, and adds each one of `ADDED_COLUMNS` only if it is missing. Everything between `BEGIN` and `commit` happens completely or not at all.
 
 ### The database's own protection
 
@@ -251,9 +280,11 @@ A **foreign key** says that this number must belong to a real account, so the da
 |---|---|
 | `GET /api/accounts/3` | Account 3 with its movements |
 | `POST /api/accounts/3/movements` | Add a movement to account 3 |
+| `POST /api/accounts/3/transfers` | Add a transfer between account 3 and another |
 | `PUT /api/movements/7` | Replace the details of movement 7 |
+| `PUT /api/movements/7/transfer` | Replace the details of the transfer that movement 7 belongs to |
 | `PUT /api/movements/7/reconciled` | Mark movement 7 as reconciled, or remove the mark |
-| `DELETE /api/movements/7` | Delete movement 7 |
+| `DELETE /api/movements/7` | Delete movement 7, or the whole transfer |
 | `GET /api/movement-options` | The categories, and the payees used before |
 
 ## 5. Patterns worth knowing
@@ -321,7 +352,7 @@ A function with `@contextmanager` can be used in a `with`. The part before `yiel
 | Another website cannot reach the app through your browser: unknown host names are refused | `TrustedHostMiddleware` in `app.py` |
 | Real data never enters git | `data/` in `.gitignore` |
 | Tests never use real data | `conftest.py` sets `MONEYBRIZ_DATA_DIR` to a temporary folder |
-| Account and card numbers are not stored by accident: a nickname with 8 or more digits is refused, and so is a payee or note with 8 or more in a row | `_read_nickname` in `accounts.py`, `_read_text` in `movements.py` |
+| Account and card numbers are not stored by accident: a nickname with 8 or more digits is refused, and so is a payee or note with 8 or more in a row | `_read_nickname` in `accounts.py`, `read_text` in `movements.py` |
 
 There is no login, so anyone who uses your computer account can open the data file and its copies. A deleted account stays in the copies until newer ones replace them.
 
@@ -329,10 +360,10 @@ There is no login, so anyone who uses your computer account can open the data fi
 
 1. **Tests:** read them first. Do they match the spec's examples? Was any test removed or loosened?
 2. **Money:** is it always whole cents? Look for `float`, `/` and `round`. Is ARS ever added to USD?
-3. **Place:** are the rules in `accounts.py`, `movements.py` or `money.py`, and not in `app.py`, `views.py` or `storage.py`?
+3. **Place:** are the rules in `accounts.py`, `movements.py`, `transfers.py` or `money.py`, and not in `app.py`, `views.py` or `storage.py`?
 4. **Errors:** does each wrong input give a clear message, and leave the stored data unchanged?
 5. **Privacy:** does anything print, log or return more than it needs to?
-6. **Saved data:** did a table in `storage.py` change? A new table is added by itself, but an existing one is not updated.
+6. **Saved data:** did a table in `database.py` change? A new table is added by itself. A new column must also be in `ADDED_COLUMNS`.
 7. **API:** if a model in `app.py` or `views.py` changed, was the client generated again? The `client` job in [CI](ci.md) checks this.
 8. **Packages:** is there anything new in `pyproject.toml`? It needs a reason.
 

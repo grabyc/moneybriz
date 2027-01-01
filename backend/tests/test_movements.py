@@ -375,6 +375,7 @@ def test_the_page_shows_the_account_and_each_movement(app: App):
             "payee": "Ñandú",
             "note": "Weekly",
             "reconciled": False,
+            "other_side": None,
             "balance": {"amount": "79.999,50", "is_debt": False, "meaning": "available"},
         },
     ]

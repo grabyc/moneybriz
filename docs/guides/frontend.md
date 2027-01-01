@@ -36,18 +36,23 @@ The frontend is the page you see in the browser. It lives in `frontend/`.
 | `src/EditAccount.tsx` | The Edit button of a row, and its dialog |
 | `src/AccountPage.tsx` | The page of one account: balances, upcoming and past movements |
 | `src/MovementList.tsx` | A table of movements with the balance after each one, used for both |
-| `src/MovementForm.tsx` | The form for adding and editing a movement |
+| `src/MovementForm.tsx` | The form for adding and editing a movement or a transfer |
+| `src/MovementFields.tsx`, `src/TransferFields.tsx` | The part of that form that changes: payee and category, or From and To |
+| `src/LockedMovement.tsx` | What can't change while it is reconciled, shown as text |
 | `src/EditMovement.tsx` | The Edit button of a movement, and its dialog |
 | `src/ReconciledBox.tsx` | The checkbox that marks a movement as reconciled |
-| `src/DeleteQuestion.tsx` | The delete button, and the question it asks. For accounts and movements |
+| `src/DeleteQuestion.tsx` | The delete button, and the question it asks. For accounts, movements and transfers |
 | `src/DateField.tsx` | The date field and its calendar, used by both forms |
-| `src/Balance.tsx`, `src/Choice.tsx`, `src/FieldError.tsx` | Small shared parts: an amount with its colour, one option of a group, the message under a field |
+| `src/Balance.tsx`, `src/Choice.tsx`, `src/SelectField.tsx`, `src/FieldError.tsx` | Small shared parts: an amount with its colour, one option of a group, a list to choose from, the message under a field |
+| `src/describe.ts` | Links a field to its help and error, for screen readers |
 | `src/typeNames.ts` | How each account type is shown |
 | `src/App.test.tsx` | Tests for the start page, the list and the account form |
 | `src/AccountPage.test.tsx` | Tests for the account page and the movement form |
+| `src/Transfers.test.tsx` | Tests for transfers |
 | `e2e/accounts.spec.ts` | Test for the whole app: adding an account |
 | `e2e/edit-accounts.spec.ts` | The same for editing and deleting |
 | `e2e/movements.spec.ts` | The same for movements, and for reload and Back |
+| `e2e/transfers.spec.ts` | The same for transfers, looking at both accounts |
 
 **Files you will rarely touch**
 | File | Purpose |
@@ -315,18 +320,52 @@ const [account, choices] = await Promise.all([
 It works like `AccountForm`, with one difference: the categories depend on the direction.
 
 ```tsx
-function chooseDirection(chosen: 'money_out' | 'money_in') {
-  setDirection(chosen)
+function choose(chosen: Kind) {
+  setKind(chosen)
   setCategory('')
 }
 ```
 The category is a **controlled** field, like the date, because two things change it: the person, and choosing another direction. The categories themselves come from the backend.
+
+**A type with a few allowed values**
+```tsx
+type Kind = 'money_out' | 'money_in' | 'transfer'
+```
+`|` means "or". A typo such as `'transfers'` stops the build.
+
+**Parts that change**
+```tsx
+{!isTransfer && (
+  <MovementFields
+```
+Date, amount and note are always there, so what was typed in them stays when you change the choice. `MovementFields` and `TransferFields` take turns. Everything is still inside one `<form>`, so there is one Save button and one place that handles errors.
 
 **Suggestions without extra code**
 ```tsx
 <datalist id="payees">
 ```
 The browser shows these while you type in the field that has `list="payees"`. Any other text is accepted too.
+
+### TransferFields.tsx: two fields from one fact
+
+```tsx
+const [other, setOther] = useState(String(movement?.other_side?.account_id ?? ''))
+const [goesOut, setGoesOut] = useState(movement?.direction !== 'money_in')
+```
+The account of the page is always From or To. So the form doesn't remember From and To. It remembers the other account, and whether the money goes out, and works the two lists out from that:
+
+```tsx
+value={goesOut ? here : other}
+…
+value={goesOut ? other : here}
+```
+If you choose another account in From, this one moves to To by itself. A wrong pair can't be chosen, so it needs no message. The backend still checks.
+
+**What goes between the tags**
+```tsx
+children: ReactNode
+```
+In `SelectField`, `children` is whatever is written between `<SelectField>` and `</SelectField>`: here, the options. `ReactNode` means "anything React can show".
 
 ### ReconciledBox.tsx: a checkbox that saves by itself
 

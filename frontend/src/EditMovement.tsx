@@ -1,7 +1,13 @@
 import { useRef, useState } from 'react'
 import DeleteQuestion from './DeleteQuestion'
 import MovementForm from './MovementForm'
-import { deleteMovement, type AccountView, type MovementOptions, type MovementView } from '@/client'
+import {
+  deleteMovement,
+  type AccountView,
+  type MovementOptions,
+  type MovementView,
+  type TransferAccount,
+} from '@/client'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -15,16 +21,28 @@ import {
 type Props = {
   movement: MovementView
   account: AccountView
+  accounts: TransferAccount[]
   options: MovementOptions
   onSaved: () => void
   onDeleted: () => void
 }
 
-// The Edit button of one movement, and the dialog it opens. Works like EditAccount.
-export default function EditMovement({ movement, account, options, onSaved, onDeleted }: Props) {
+// The Edit button of one movement or transfer, and the dialog it opens. Works like EditAccount.
+export default function EditMovement(props: Props) {
+  const { movement, account, accounts, options, onSaved, onDeleted } = props
   const [open, setOpen] = useState(false)
   const deleted = useRef(false)
-  const { payee, date, amount } = movement
+  const { payee, date, amount, reconciled, other_side: other } = movement
+
+  const kind = other ? 'transfer' : 'movement'
+  const [from, to] =
+    movement.direction === 'money_out'
+      ? [account.nickname, other?.nickname]
+      : [other?.nickname, account.nickname]
+  let help = 'Change any detail, or delete the movement.'
+  if (reconciled) help = 'Change the payee, category or note.'
+  if (other) help = 'Change any detail, or delete the transfer. Both accounts change.'
+  if (other && (reconciled || other.reconciled)) help = 'Change the note.'
 
   function saved() {
     setOpen(false)
@@ -55,17 +73,20 @@ export default function EditMovement({ movement, account, options, onSaved, onDe
         onCloseAutoFocus={closed}
       >
         <DialogHeader>
-          <DialogTitle>Edit movement</DialogTitle>
-          <DialogDescription>
-            {movement.reconciled
-              ? 'Change the payee, category or note.'
-              : 'Change any detail, or delete the movement.'}
-          </DialogDescription>
+          <DialogTitle>Edit {kind}</DialogTitle>
+          <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
-        <MovementForm movement={movement} account={account} options={options} onSaved={saved} />
+        <MovementForm
+          movement={movement}
+          account={account}
+          accounts={accounts}
+          options={options}
+          onSaved={saved}
+        />
         <DeleteQuestion
-          kind="movement"
-          name={`${payee}, ${amount}`}
+          kind={kind}
+          name={other ? `the transfer from ${from} to ${to}, ${amount}` : `${payee}, ${amount}`}
+          consequence={other && 'It will be deleted from both accounts.'}
           remove={() => deleteMovement({ path: { movement_id: movement.id } })}
           onDeleted={movementDeleted}
         />

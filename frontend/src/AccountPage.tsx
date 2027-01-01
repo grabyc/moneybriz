@@ -94,7 +94,12 @@ export default function AccountPage({ id }: { id: number }) {
                     Money going out of or into {page.account.nickname}.
                   </DialogDescription>
                 </DialogHeader>
-                <MovementForm account={page.account} options={options} onSaved={movementAdded} />
+                <MovementForm
+                  account={page.account}
+                  accounts={page.transfer_accounts}
+                  options={options}
+                  onSaved={movementAdded}
+                />
               </DialogContent>
             </Dialog>
           </header>
@@ -130,6 +135,7 @@ export default function AccountPage({ id }: { id: number }) {
             title="Upcoming"
             movements={page.upcoming}
             account={page.account}
+            accounts={page.transfer_accounts}
             options={options}
             onSaved={load}
             onDeleted={movementDeleted}
@@ -139,6 +145,7 @@ export default function AccountPage({ id }: { id: number }) {
             reconcilable
             movements={page.movements}
             account={page.account}
+            accounts={page.transfer_accounts}
             options={options}
             onSaved={load}
             onDeleted={movementDeleted}

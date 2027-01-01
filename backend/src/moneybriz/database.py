@@ -37,6 +37,8 @@ class Movement(SQLModel, table=True):
     note: str
     # The default is in the database too, as in _update_old_tables, so both ways give equal tables.
     reconciled: bool = Field(default=False, sa_column_kwargs={"server_default": text("0")})
+    # Both halves of a transfer have the same number here: the id of the half added first.
+    transfer_id: int | None = None
 
 
 def open_database(db_path: Path | None) -> Engine:
@@ -55,6 +57,13 @@ def open_database(db_path: Path | None) -> Engine:
     return engine
 
 
+# What each version added to the movement table, oldest first.
+ADDED_COLUMNS = {
+    "reconciled": "BOOLEAN DEFAULT 0 NOT NULL",
+    "transfer_id": "INTEGER",
+}
+
+
 def _turn_on_foreign_keys(connection, _record) -> None:
     """SQLite ignores foreign keys unless each connection asks for them."""
     connection.execute("PRAGMA foreign_keys = ON")
@@ -65,8 +74,8 @@ def _update_old_tables(engine: Engine) -> None:
     with engine.connect() as connection:
         connection.exec_driver_sql("BEGIN IMMEDIATE")
         columns = connection.exec_driver_sql("PRAGMA table_info(movement)").all()
-        if "reconciled" not in [column.name for column in columns]:
-            connection.exec_driver_sql(
-                "ALTER TABLE movement ADD COLUMN reconciled BOOLEAN DEFAULT 0 NOT NULL"
-            )
+        existing = {column.name for column in columns}
+        for name, definition in ADDED_COLUMNS.items():
+            if name not in existing:
+                connection.exec_driver_sql(f"ALTER TABLE movement ADD COLUMN {name} {definition}")
         connection.commit()

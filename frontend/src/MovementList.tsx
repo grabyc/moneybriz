@@ -2,13 +2,14 @@ import { useState } from 'react'
 import Balance from './Balance'
 import EditMovement from './EditMovement'
 import ReconciledBox from './ReconciledBox'
-import type { AccountView, ListedMovement, MovementOptions } from '@/client'
+import type { AccountView, ListedMovement, MovementOptions, TransferAccount } from '@/client'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
 type Props = {
   title: string
   movements: ListedMovement[]
   account: AccountView
+  accounts: TransferAccount[]
   options: MovementOptions
   reconcilable?: boolean // Upcoming movements can't be reconciled, so their table has no checkboxes.
   onSaved: () => Promise<void>

@@ -386,6 +386,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -415,6 +425,154 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/{account_id}/transfers": {
+      "post": {
+        "summary": "Create Transfer",
+        "operationId": "createTransfer",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormErrors"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/movements/{movement_id}/transfer": {
+      "put": {
+        "summary": "Update Transfer",
+        "operationId": "updateTransfer",
+        "parameters": [
+          {
+            "name": "movement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Movement Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormErrors"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "409": {
             "content": {
@@ -561,13 +719,21 @@
             },
             "type": "array",
             "title": "Movements"
+          },
+          "transfer_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/TransferAccount"
+            },
+            "type": "array",
+            "title": "Transfer Accounts"
           }
         },
         "type": "object",
         "required": [
           "account",
           "upcoming",
-          "movements"
+          "movements",
+          "transfer_accounts"
         ],
         "title": "AccountPage",
         "description": "One account and its movements, in the order they are shown."
@@ -810,6 +976,16 @@
             "type": "boolean",
             "title": "Reconciled"
           },
+          "other_side": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtherSide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "balance": {
             "$ref": "#/components/schemas/BalanceView"
           }
@@ -932,6 +1108,16 @@
           "reconciled": {
             "type": "boolean",
             "title": "Reconciled"
+          },
+          "other_side": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtherSide"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -948,6 +1134,30 @@
         "title": "MovementView",
         "description": "A movement, ready to display and to fill in the edit form."
       },
+      "OtherSide": {
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "nickname": {
+            "type": "string",
+            "title": "Nickname"
+          },
+          "reconciled": {
+            "type": "boolean",
+            "title": "Reconciled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "nickname",
+          "reconciled"
+        ],
+        "title": "OtherSide",
+        "description": "What the list of one account shows about the other account of a transfer."
+      },
       "ReconciledMark": {
         "properties": {
           "reconciled": {
@@ -960,6 +1170,57 @@
           "reconciled"
         ],
         "title": "ReconciledMark"
+      },
+      "TransferAccount": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nickname": {
+            "type": "string",
+            "title": "Nickname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nickname"
+        ],
+        "title": "TransferAccount",
+        "description": "An account to choose in From and To."
+      },
+      "TransferForm": {
+        "properties": {
+          "from_account": {
+            "type": "string",
+            "title": "From Account",
+            "default": ""
+          },
+          "to_account": {
+            "type": "string",
+            "title": "To Account",
+            "default": ""
+          },
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "default": ""
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "default": ""
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "TransferForm",
+        "description": "What the user typed or chose, unchecked. From and To are account ids."
       },
       "ValidationError": {
         "properties": {

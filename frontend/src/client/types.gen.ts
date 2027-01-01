@@ -47,6 +47,10 @@ export type AccountPage = {
      * Movements
      */
     movements: Array<ListedMovement>;
+    /**
+     * Transfer Accounts
+     */
+    transfer_accounts: Array<TransferAccount>;
 };
 
 /**
@@ -226,6 +230,7 @@ export type ListedMovement = {
      * Reconciled
      */
     reconciled: boolean;
+    other_side?: OtherSide | null;
     balance: BalanceView;
 };
 
@@ -319,6 +324,27 @@ export type MovementView = {
      * Reconciled
      */
     reconciled: boolean;
+    other_side?: OtherSide | null;
+};
+
+/**
+ * OtherSide
+ *
+ * What the list of one account shows about the other account of a transfer.
+ */
+export type OtherSide = {
+    /**
+     * Account Id
+     */
+    account_id: number;
+    /**
+     * Nickname
+     */
+    nickname: string;
+    /**
+     * Reconciled
+     */
+    reconciled: boolean;
 };
 
 /**
@@ -329,6 +355,50 @@ export type ReconciledMark = {
      * Reconciled
      */
     reconciled: boolean;
+};
+
+/**
+ * TransferAccount
+ *
+ * An account to choose in From and To.
+ */
+export type TransferAccount = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Nickname
+     */
+    nickname: string;
+};
+
+/**
+ * TransferForm
+ *
+ * What the user typed or chose, unchecked. From and To are account ids.
+ */
+export type TransferForm = {
+    /**
+     * From Account
+     */
+    from_account?: string;
+    /**
+     * To Account
+     */
+    to_account?: string;
+    /**
+     * Date
+     */
+    date?: string;
+    /**
+     * Amount
+     */
+    amount?: string;
+    /**
+     * Note
+     */
+    note?: string;
 };
 
 /**
@@ -636,6 +706,10 @@ export type UpdateMovementErrors = {
      */
     404: Message;
     /**
+     * Conflict
+     */
+    409: Message;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -651,6 +725,86 @@ export type UpdateMovementResponses = {
 };
 
 export type UpdateMovementResponse = UpdateMovementResponses[keyof UpdateMovementResponses];
+
+export type CreateTransferData = {
+    body: TransferForm;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: number;
+    };
+    query?: never;
+    url: '/api/accounts/{account_id}/transfers';
+};
+
+export type CreateTransferErrors = {
+    /**
+     * Bad Request
+     */
+    400: FormErrors;
+    /**
+     * Not Found
+     */
+    404: Message;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateTransferError = CreateTransferErrors[keyof CreateTransferErrors];
+
+export type CreateTransferResponses = {
+    /**
+     * Successful Response
+     */
+    201: MovementView;
+};
+
+export type CreateTransferResponse = CreateTransferResponses[keyof CreateTransferResponses];
+
+export type UpdateTransferData = {
+    body: TransferForm;
+    path: {
+        /**
+         * Movement Id
+         */
+        movement_id: number;
+    };
+    query?: never;
+    url: '/api/movements/{movement_id}/transfer';
+};
+
+export type UpdateTransferErrors = {
+    /**
+     * Bad Request
+     */
+    400: FormErrors;
+    /**
+     * Not Found
+     */
+    404: Message;
+    /**
+     * Conflict
+     */
+    409: Message;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateTransferError = UpdateTransferErrors[keyof UpdateTransferErrors];
+
+export type UpdateTransferResponses = {
+    /**
+     * Successful Response
+     */
+    200: MovementView;
+};
+
+export type UpdateTransferResponse = UpdateTransferResponses[keyof UpdateTransferResponses];
 
 export type SetReconciledData = {
     body: ReconciledMark;

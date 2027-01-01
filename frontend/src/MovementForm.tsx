@@ -1,38 +1,63 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Choice from './Choice'
 import DateField from './DateField'
+import { describe } from './describe'
 import FieldError from './FieldError'
+import LockedMovement from './LockedMovement'
+import MovementFields from './MovementFields'
+import TransferFields from './TransferFields'
 import {
   createMovement,
+  createTransfer,
   updateMovement,
+  updateTransfer,
   type AccountView,
   type MovementOptions,
   type MovementView,
+  type TransferAccount,
 } from '@/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 // In screen order, so the first wrong field can be found.
-const FIELDS = ['direction', 'date', 'amount', 'payee', 'category', 'note']
+const FIELDS = [
+  'direction',
+  'date',
+  'amount',
+  'from_account',
+  'to_account',
+  'payee',
+  'category',
+  'note',
+]
 
-const NOT_SAVED = 'Could not save the movement. Check that MoneyBriz is running, then try again.'
+type Kind = 'money_out' | 'money_in' | 'transfer'
 
 type Props = {
   account: AccountView
+  accounts: TransferAccount[] // To choose in From and To.
   options: MovementOptions
   movement?: MovementView
   onSaved: () => void
 }
 
 // Without a movement, the form adds a new one. With one, it starts filled in and edits it.
-export default function MovementForm({ account, options, movement, onSaved }: Props) {
-  const [direction, setDirection] = useState(movement?.direction)
+// A transfer has the same form, with From and To in place of payee and category.
+export default function MovementForm({ account, accounts, options, movement, onSaved }: Props) {
+  const wasTransfer = Boolean(movement?.other_side)
+  const [kind, setKind] = useState<Kind | undefined>(
+    wasTransfer ? 'transfer' : movement?.direction,
+  )
   const [category, setCategory] = useState(movement?.category ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(false)
   const form = useRef<HTMLFormElement>(null)
+
+  const isTransfer = kind === 'transfer'
+  const word = isTransfer ? 'transfer' : 'movement'
+  const locked = movement?.reconciled || movement?.other_side?.reconciled
 
   // When new errors arrive, move to the first wrong field.
   useEffect(() => {
@@ -41,9 +66,36 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
   }, [errors])
 
   // Each direction has its own categories, so the chosen one no longer applies.
-  function chooseDirection(chosen: 'money_out' | 'money_in') {
-    setDirection(chosen)
+  function choose(chosen: Kind) {
+    setKind(chosen)
     setCategory('')
+  }
+
+  function sendMovement(text: (field: string) => string) {
+    const body = {
+      direction: text('direction'),
+      date: text('date'),
+      amount: text('amount'),
+      payee: text('payee'),
+      category: text('category'),
+      note: text('note'),
+    }
+    return movement
+      ? updateMovement({ path: { movement_id: movement.id }, body })
+      : createMovement({ path: { account_id: account.id }, body })
+  }
+
+  function sendTransfer(text: (field: string) => string) {
+    const body = {
+      from_account: text('from_account'),
+      to_account: text('to_account'),
+      date: text('date'),
+      amount: text('amount'),
+      note: text('note'),
+    }
+    return movement
+      ? updateTransfer({ path: { movement_id: movement.id }, body })
+      : createTransfer({ path: { account_id: account.id }, body })
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -53,17 +105,7 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
 
     setSaving(true)
     setProblem('')
-    const body = {
-      direction: text('direction'),
-      date: text('date'),
-      amount: text('amount'),
-      payee: text('payee'),
-      category: text('category'),
-      note: text('note'),
-    }
-    const { data, error } = movement
-      ? await updateMovement({ path: { movement_id: movement.id }, body })
-      : await createMovement({ path: { account_id: account.id }, body })
+    const { data, error } = await (isTransfer ? sendTransfer(text) : sendMovement(text))
     setSaving(false)
 
     // If the app crashes, the answer is plain text instead of an object.
@@ -75,42 +117,51 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
     } else {
       setErrors({})
       // The backend sends a text when the account or movement was deleted in the meantime.
-      setProblem('text' in answer ? answer.text : NOT_SAVED)
+      setProblem(
+        'text' in answer
+          ? answer.text
+          : `Could not save the ${word}. Check that MoneyBriz is running, then try again.`,
+      )
     }
   }
 
-  // Links an input to its help and error, so screen readers announce them together.
-  const describe = (field: string) => ({
-    'aria-invalid': Boolean(errors[field]),
-    'aria-describedby': `${field}-help ${field}-error`,
-  })
-
   return (
     <form ref={form} onSubmit={save} noValidate className="grid gap-5">
-      {movement?.reconciled ? (
-        <LockedFields movement={movement} errors={errors} />
+      {movement && locked ? (
+        <LockedMovement account={account} movement={movement} errors={errors} />
       ) : (
         <>
-          <fieldset className="grid gap-2" aria-describedby="direction-error">
-            <legend className="mb-2 text-sm font-medium">Direction</legend>
-            <div className="flex gap-6">
-              <Choice
-                name="direction"
-                value="money_out"
-                label="Money out"
-                initial={movement?.direction}
-                onChoose={() => chooseDirection('money_out')}
-              />
-              <Choice
-                name="direction"
-                value="money_in"
-                label="Money in"
-                initial={movement?.direction}
-                onChoose={() => chooseDirection('money_in')}
-              />
-            </div>
-            <FieldError field="direction" errors={errors} />
-          </fieldset>
+          {/* A transfer stays a transfer, so its edit form doesn't ask. */}
+          {!wasTransfer && (
+            <fieldset className="grid gap-2" aria-describedby="direction-error">
+              <legend className="mb-2 text-sm font-medium">Direction</legend>
+              <div className="flex gap-6">
+                <Choice
+                  name="direction"
+                  value="money_out"
+                  label="Money out"
+                  initial={movement?.direction}
+                  onChoose={() => choose('money_out')}
+                />
+                <Choice
+                  name="direction"
+                  value="money_in"
+                  label="Money in"
+                  initial={movement?.direction}
+                  onChoose={() => choose('money_in')}
+                />
+                {!movement && (
+                  <Choice
+                    name="direction"
+                    value="transfer"
+                    label="Transfer"
+                    onChoose={() => choose('transfer')}
+                  />
+                )}
+              </div>
+              <FieldError field="direction" errors={errors} />
+            </fieldset>
+          )}
 
           <div className="grid gap-2">
             <Label htmlFor="date">Date</Label>
@@ -119,11 +170,13 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
               name="date"
               initial={movement?.date}
               yearsAhead={5}
-              {...describe('date')}
+              {...describe('date', errors)}
             />
             <p id="date-help" className="text-sm text-muted-foreground">
-              After the opening date, {account.opening_date}. That day is already in the opening balance.
-              A future movement counts from its date.
+              {isTransfer
+                ? `After the opening dates of both accounts. This one opened on ${account.opening_date}.`
+                : `After the opening date, ${account.opening_date}. That day is already in the opening balance.`}{' '}
+              A future {word} counts from its date.
             </p>
             <FieldError field="date" errors={errors} />
           </div>
@@ -135,7 +188,7 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
               name="amount"
               autoComplete="off"
               defaultValue={movement?.amount}
-              {...describe('amount')}
+              {...describe('amount', errors)}
             />
             <p id="amount-help" className="text-sm text-muted-foreground">
               In {account.currency}, without a sign. Example: 150.000,50
@@ -145,46 +198,24 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
         </>
       )}
 
-      <div className="grid gap-2">
-        <Label htmlFor="payee">Payee</Label>
-        <Input
-          id="payee"
-          name="payee"
-          autoComplete="off"
-          list="payees"
-          defaultValue={movement?.payee}
-          {...describe('payee')}
+      {isTransfer && !locked && (
+        <TransferFields
+          account={account}
+          accounts={accounts}
+          movement={movement}
+          errors={errors}
         />
-        {/* The browser suggests these while you type, whatever the capitals. */}
-        <datalist id="payees">
-          {options.payees.map((payee) => (
-            <option key={payee} value={payee} />
-          ))}
-        </datalist>
-        <p id="payee-help" className="text-sm text-muted-foreground">
-          Who you paid, or who paid you.
-        </p>
-        <FieldError field="payee" errors={errors} />
-      </div>
-
-      <div className="grid gap-2">
-        <Label htmlFor="category">Category</Label>
-        <select
-          id="category"
-          name="category"
-          value={category}
-          onChange={(event) => setCategory(event.target.value)}
-          className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
-          {...describe('category')}
-        >
-          <option value="">
-            {direction ? 'Choose a category' : 'Choose a direction first'}
-          </option>
-          {direction &&
-            options.categories[direction].map((name) => <option key={name}>{name}</option>)}
-        </select>
-        <FieldError field="category" errors={errors} />
-      </div>
+      )}
+      {!isTransfer && (
+        <MovementFields
+          direction={kind}
+          category={category}
+          onCategory={setCategory}
+          options={options}
+          movement={movement}
+          errors={errors}
+        />
+      )}
 
       <div className="grid gap-2">
         <Label htmlFor="note">Note (optional)</Label>
@@ -193,7 +224,7 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
           name="note"
           autoComplete="off"
           defaultValue={movement?.note}
-          {...describe('note')}
+          {...describe('note', errors)}
         />
         <FieldError field="note" errors={errors} />
       </div>
@@ -204,35 +235,8 @@ export default function MovementForm({ account, options, movement, onSaved }: Pr
         </p>
       )}
       <Button type="submit" disabled={saving}>
-        {saving ? 'Saving…' : movement ? 'Save changes' : 'Save movement'}
+        {saving ? 'Saving…' : movement ? 'Save changes' : `Save ${word}`}
       </Button>
     </form>
-  )
-}
-
-type LockedProps = { movement: MovementView; errors: Record<string, string> }
-
-// What the bank confirmed: shown as text, and sent through hidden inputs. Works as in AccountForm.
-function LockedFields({ movement, errors }: LockedProps) {
-  const direction = movement.direction === 'money_out' ? 'Money out' : 'Money in'
-
-  return (
-    <div className="grid gap-2 text-sm">
-      <p className="font-medium">Direction, date and amount</p>
-      <p>
-        {direction}, {movement.date}, {movement.amount}
-      </p>
-      <p className="text-muted-foreground">
-        These can't change while the movement is reconciled. Untick it in the list first.
-      </p>
-      <div>
-        {(['direction', 'date', 'amount'] as const).map((field) => (
-          <div key={field}>
-            <input type="hidden" name={field} value={movement[field]} />
-            <FieldError field={field} errors={errors} />
-          </div>
-        ))}
-      </div>
-    </div>
   )
 }
