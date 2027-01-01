@@ -1,6 +1,6 @@
 # Slice 2b: Transfers and card payments
 
-**Spec:** specs/002b-transfers.md | **PR:** #19, and a second one for converting | **Result:** 4 of 4 acceptance checks pass
+**Spec:** specs/002b-transfers.md | **PR:** #19 and #20 | **Result:** 4 of 4 acceptance checks pass
 
 ## Outcome
 Money moved between two accounts is recorded once and seen in both. It can be edited, deleted and
