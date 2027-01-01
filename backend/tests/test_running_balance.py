@@ -154,3 +154,19 @@ def test_running_balances_are_calculated_without_web_or_database():
     assert movements.running_balances("savings", 100, rows) == [70, 80]
     assert movements.running_balances("credit_card", 100, rows) == [130, 120]
     assert movements.running_balances("savings", 100, []) == []
+
+
+def test_past_and_upcoming_are_apart_and_oldest_first():
+    today = date(2027, 1, 15)
+    tomorrow = SimpleNamespace(id=1, date=date(2027, 1, 16))
+    second_today = SimpleNamespace(id=4, date=today)
+    first_today = SimpleNamespace(id=2, date=today)
+    yesterday = SimpleNamespace(id=3, date=date(2027, 1, 14))
+
+    past, upcoming = movements.past_and_upcoming(
+        [tomorrow, second_today, first_today, yesterday], today
+    )
+
+    assert past == [yesterday, first_today, second_today]
+    assert upcoming == [tomorrow]
+    assert movements.past_and_upcoming([], today) == ([], [])

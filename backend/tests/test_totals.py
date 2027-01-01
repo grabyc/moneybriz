@@ -149,3 +149,10 @@ def test_total_follows_every_change(app: App):
 def test_net_total_is_calculated_without_web_or_database():
     assert accounts.net_total([]) == 0
     assert accounts.net_total([("savings", 100), ("savings", -30), ("credit_card", 50)]) == 20
+
+
+def test_each_currency_is_totalled_apart():
+    balances = [("USD", "savings", 7), ("ARS", "savings", 100), ("ARS", "credit_card", 30)]
+
+    assert list(accounts.net_totals(balances).items()) == [("ARS", 70), ("USD", 7)]
+    assert accounts.net_totals([]) == {}

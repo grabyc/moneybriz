@@ -17,7 +17,7 @@ from moneybriz.accounts import (
     balance_meaning,
     display_balance,
     is_debt,
-    net_total,
+    net_totals,
     read_account,
     sort_key,
 )
@@ -30,7 +30,7 @@ from moneybriz.movements import (
     check_mark,
     current_balance,
     distinct_payees,
-    is_upcoming,
+    past_and_upcoming,
     read_movement,
     running_balances,
 )
@@ -199,12 +199,12 @@ def accounts_overview(
     for movement in movements:
         by_account[movement.account_id].append(movement)
 
-    balances = defaultdict(list)
+    balances = []
     for account in accounts:
         cents = current_balance(
             account.type, account.opening_balance_cents, by_account[account.id], today
         )
-        balances[account.currency].append((account.type, cents))
+        balances.append((account.currency, account.type, cents))
 
     return AccountsOverview(
         accounts=[
@@ -212,8 +212,8 @@ def accounts_overview(
             for account in sorted(accounts, key=lambda a: (a.currency, sort_key(a.nickname)))
         ],
         totals=[
-            CurrencyTotal(currency=currency, total=total_view(net_total(balances[currency])))
-            for currency in sorted(balances)
+            CurrencyTotal(currency=currency, total=total_view(cents))
+            for currency, cents in net_totals(balances).items()
         ],
     )
 
@@ -232,7 +232,9 @@ def movement_view(movement: Movement) -> MovementView:
 
 
 def account_page(account: Account, movements: list[Movement], today: date) -> AccountPage:
-    oldest_first = sorted(movements, key=lambda m: (m.date, m.id))
+    past, upcoming = past_and_upcoming(movements, today)
+    # Upcoming movements have the latest dates, so they continue from the past ones.
+    oldest_first = past + upcoming
     balances = running_balances(account.type, account.opening_balance_cents, oldest_first)
     listed = [
         ListedMovement(
@@ -240,12 +242,10 @@ def account_page(account: Account, movements: list[Movement], today: date) -> Ac
         )
         for movement, cents in zip(oldest_first, balances, strict=True)
     ]
-    # Upcoming movements have the latest dates, so they are all at the end.
-    counted = sum(not is_upcoming(movement.date, today) for movement in movements)
     return AccountPage(
         account=view(account, movements, today),
-        upcoming=listed[counted:],
-        movements=listed[:counted][::-1],
+        upcoming=listed[len(past) :],
+        movements=listed[: len(past)][::-1],
     )
 
 

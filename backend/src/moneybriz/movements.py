@@ -69,6 +69,13 @@ class Counted(Protocol):
     amount_cents: int
 
 
+class Dated(Protocol):
+    """What the order of the list needs to know about a movement."""
+
+    id: int
+    date: date
+
+
 class StillUpcoming(Exception):
     """The bank hasn't recorded this movement yet, so it can't be reconciled."""
 
@@ -113,6 +120,14 @@ def running_balances(type: str, opening_cents: int, movements: Iterable[Counted]
     changes = (_change(type, movement) for movement in movements)
     _, *balances = accumulate(changes, initial=opening_cents)
     return balances
+
+
+def past_and_upcoming[M: Dated](movements: Iterable[M], today: date) -> tuple[list[M], list[M]]:
+    """The movements that count already, and those that don't yet. Each list is oldest first."""
+    past, upcoming = [], []
+    for movement in sorted(movements, key=lambda m: (m.date, m.id)):
+        (upcoming if is_upcoming(movement.date, today) else past).append(movement)
+    return past, upcoming
 
 
 def distinct_payees(payees: Iterable[str]) -> list[str]:
