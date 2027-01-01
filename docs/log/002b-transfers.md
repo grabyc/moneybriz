@@ -1,6 +1,6 @@
 # Slice 2b: Transfers and card payments
 
-**Spec:** specs/002b-transfers.md | **PR:** (number), and a second one for converting | **Result:** (pending the second PR)
+**Spec:** specs/002b-transfers.md | **PR:** #19, and a second one for converting | **Result:** (pending the second PR)
 
 ## Outcome
 First PR: money moved between two accounts is recorded once and seen in both. It can be edited,
